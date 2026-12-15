@@ -190,7 +190,8 @@
     })();
   </script>
   <script type="text/babel">
-    const { useState, useEffect, useMemo, useRef } = React;
+    const { useState, useEffect, useMemo, useRef, useContext, useCallback } = React;
+    const PanelCtx = React.createContext(null);
 
     const C = {
       bg: '#0D0D0D', card: '#161616', card2: '#1F1F1F', border: '#262626',
@@ -547,8 +548,12 @@
 
     // ── Sección desplegable (recuerda si quedó abierta o cerrada) ─────────────
     function Acordeon({ id, titulo, badge, defaultOpen, children }) {
+      const ctx = useContext(PanelCtx);
       const [open, setOpen] = useState(() => { const v = lsGet('nubiral_acc_' + id, null); return v === null ? !!defaultOpen : !!v; });
       const toggle = () => setOpen(o => { lsSet('nubiral_acc_' + id, !o); return !o; });
+      const rep = ctx && ctx.report;
+      useEffect(() => { if (rep) rep(id, parseInt(badge, 10) || 0); }, [rep, id, badge]);
+      if (ctx && ctx.flat) return ctx.active === id ? <div><div style={{ fontSize: 11, fontWeight: 800, color: C.muted, marginBottom: 10 }}>{titulo}</div>{children}</div> : null;
       return (
         <div style={{ ...CARD, padding: 0, overflow: 'hidden' }}>
           <button type="button" onClick={toggle} aria-expanded={open}
@@ -832,19 +837,41 @@
     }
 
     // ── Calendario (con capa histórica + feriados) ────────────────────────────
-    function Calendario({ items, isAdmin, ferOv, cfg, onOpen, onReplicar, onEditFeriado, onNuevoFeriado, onCrearSug, onBulk, onAjustes, flash, children }) {
+    function Calendario({ items, itemsVista, paisesFiltro, isAdmin, ferOv, cfg, onOpen, onReplicar, onEditFeriado, onNuevoFeriado, onCrearSug, onBulk, onAjustes, onMover, flash, children }) {
       const hoy = new Date();
       const [year, setYear] = useState(hoy.getFullYear());
       const [month, setMonth] = useState(hoy.getMonth());
       const [verHist, setVerHist] = useState(true);
       const [paisesSel, setPaisesSel] = useState(() => lsGet('nubiral_fer_paises', []));
       const cambiarPaises = v => { setPaisesSel(v); lsSet('nubiral_fer_paises', v); };
+      const paisesEf = (paisesFiltro && paisesFiltro.length) ? paisesFiltro : paisesSel;
+      // Panel lateral (ideas, alertas, duplicar, radar) con contadores
+      const [wide, setWide] = useState(() => window.innerWidth >= 1180);
+      useEffect(() => { const f = () => setWide(window.innerWidth >= 1180); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+      const [sideOpen, setSideOpen] = useState(() => lsGet('nubiral_side_open', true));
+      const toggleSide = () => setSideOpen(o => { lsSet('nubiral_side_open', !o); return !o; });
+      const [sideTab, setSideTab] = useState(() => lsGet('nubiral_side_tab', 'sugerencias'));
+      const cambiarSideTab = t => { setSideTab(t); lsSet('nubiral_side_tab', t); };
+      const [cuentas, setCuentas] = useState({});
+      const report = useCallback((id, n) => setCuentas(c => c[id] === n ? c : { ...c, [id]: n }), []);
+      const ctxVal = useMemo(() => ({ flat: true, active: sideTab, report }), [sideTab, report]);
+      const totalSide = (cuentas.alertas || 0) + (cuentas.sugerencias || 0);
+      // Arrastrar y soltar para reprogramar
+      const [drag, setDrag] = useState(null);
+      const [over, setOver] = useState(null);
+      const aviso = useMemo(() => {
+        if (!drag || !over) return null;
+        const al = alertasCandidato(items, { id: drag.id, fecha: over, audiencia: drag.audiencia, tipo: drag.tipo }, cfg.ajustes);
+        const fe = feriadosDeDia(over, audSet(drag), ferOv);
+        const fin = esFinDeSemana(over);
+        return { choque: al.length, feriado: fe.length ? fe[0].nombre : '', finde: fin };
+      }, [drag, over, items, cfg.ajustes, ferOv]);
       const weeks = useMemo(() => getWeeks(year, month), [year, month]);
       const byDate = useMemo(() => {
         const m = {};
-        items.forEach(it => { (m[it.fecha] = m[it.fecha] || []).push(it); });
+        (itemsVista || items).forEach(it => { (m[it.fecha] = m[it.fecha] || []).push(it); });
         return m;
-      }, [items]);
+      }, [items, itemsVista]);
       // Capa histórica: lo cargado el año anterior + el plan original que no se repita
       const histEf = useMemo(() => historicoEfectivo(items, year), [items, year]);
       const histByMd = useMemo(() => {
@@ -860,9 +887,9 @@
       }, [items, year, cfg.ajustes]);
       const ferByDs = useMemo(() => {
         const m = {};
-        ferAnio.filter(f => feriadoVisible(f, paisesSel)).forEach(f => { (m[f.fecha] = m[f.fecha] || []).push(f); });
+        ferAnio.filter(f => feriadoVisible(f, paisesEf)).forEach(f => { (m[f.fecha] = m[f.fecha] || []).push(f); });
         return m;
-      }, [ferAnio, paisesSel]);
+      }, [ferAnio, paisesEf]);
       // "Ya replicado" solo cuenta lo cargado en el año que se está mirando
       const yaHecho = useMemo(() => {
         const s = {};
@@ -876,7 +903,7 @@
       };
       const irHoy = () => { setMonth(hoy.getMonth()); setYear(hoy.getFullYear()); };
       const esHoyVisible = year === hoy.getFullYear() && month === hoy.getMonth();
-      const ferMes = ferAnio.filter(f => parseDS(f.fecha).getMonth() === month && feriadoVisible(f, paisesSel));
+      const ferMes = ferAnio.filter(f => parseDS(f.fecha).getMonth() === month && feriadoVisible(f, paisesEf));
       const NAVB = { padding: '6px 12px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.card, color: C.text, cursor: 'pointer' };
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -888,14 +915,21 @@
             <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }} title="Sin selección se muestran los feriados de todos los países">
                 <span style={{ fontSize: 10, fontWeight: 800, color: C.muted, textTransform: 'uppercase', letterSpacing: '.05em' }}>Feriados</span>
-                <ChipMulti small opciones={PAISES.filter(p => p !== 'Global')} valor={paisesSel} onChange={cambiarPaises} title={p => PAIS_NOMBRE[p]} />
+                {(paisesFiltro && paisesFiltro.length)
+                  ? <span style={{ fontSize: 11, color: C.subtle }}>según filtro de país · {paisesFiltro.join('/')}</span>
+                  : <ChipMulti small opciones={PAISES.filter(p => p !== 'Global')} valor={paisesSel} onChange={cambiarPaises} title={p => PAIS_NOMBRE[p]} />}
               </div>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: C.subtle, cursor: 'pointer', userSelect: 'none' }}>
                 <input type="checkbox" checked={verHist} onChange={e => setVerHist(e.target.checked)} />
                 Histórico (año pasado)
               </label>
+              <button onClick={toggleSide} aria-pressed={sideOpen} title="Ideas, alertas, duplicar y radar"
+                style={{ padding: '6px 12px', borderRadius: 8, border: `1px solid ${sideOpen ? C.accent : C.border}`, background: sideOpen ? 'rgba(223,255,81,.08)' : C.card, color: sideOpen ? C.accent : C.text, fontSize: 12, fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                Panel{totalSide > 0 && <span style={{ fontSize: 10, fontWeight: 800, color: '#0D0D0D', background: C.accent, borderRadius: 999, padding: '1px 7px' }}>{totalSide}</span>}
+              </button>
             </div>
           </div>
+          <div style={{ display: 'grid', gridTemplateColumns: (sideOpen && wide) ? 'minmax(0, 1fr) 350px' : 'minmax(0, 1fr)', gap: 14, alignItems: 'start' }}>
           <div style={{ overflowX: 'auto', margin: '0 -2px', paddingBottom: 4 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(94px, 1fr))', gap: 6, minWidth: 680 }}>
             {DOW.map(d => <div key={d} style={{ fontSize: 10, fontWeight: 800, color: C.muted, textAlign: 'center', textTransform: 'uppercase' }}>{d}</div>)}
@@ -910,7 +944,10 @@
               const finde = di >= 5;
               return (
                 <div key={ds} onClick={() => isAdmin && onOpen(null, ds)}
-                  style={{ height: 126, background: fers.length ? 'rgba(239,159,39,.045)' : (finde ? '#121212' : C.card), border: `1px solid ${isToday ? C.accent : C.border}`, borderRadius: 8, padding: 6, cursor: isAdmin ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', gap: 3, overflow: 'hidden' }}>
+                  onDragOver={e => { if (!drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== ds) setOver(ds); }}
+                  onDragLeave={e => { if (over === ds && !e.currentTarget.contains(e.relatedTarget)) setOver(null); }}
+                  onDrop={e => { if (!drag) return; e.preventDefault(); const it = drag; setDrag(null); setOver(null); if (it.fecha !== ds) onMover(it, ds); }}
+                  style={{ height: 126, background: fers.length ? 'rgba(239,159,39,.045)' : (finde ? '#121212' : C.card), border: `1px solid ${over === ds && drag ? ((aviso && (aviso.choque || aviso.feriado)) ? '#EF9F27' : C.accent) : (isToday ? C.accent : C.border)}`, boxShadow: over === ds && drag ? `0 0 0 2px ${(aviso && (aviso.choque || aviso.feriado)) ? '#EF9F2766' : 'rgba(223,255,81,.35)'}` : 'none', borderRadius: 8, padding: 6, cursor: isAdmin ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', gap: 3, overflow: 'hidden' }}>
                   <div style={{ fontSize: 10, color: isToday ? C.accent : (fers.length ? '#EF9F27' : C.muted), fontWeight: 800, display: 'flex', justifyContent: 'space-between' }}>
                     <span>{day.getDate()}</span>
                     {alertasDia[ds] && <span title={alertasDia[ds].map(a => a.items.length + ' comunicados el mismo día para ' + a.paises.join('/')).join('\n')} style={{ color: '#EF9F27' }}>⚠</span>}
@@ -924,13 +961,17 @@
                       </div>
                     );
                   })}
+                  {over === ds && drag && aviso && (aviso.choque > 0 || aviso.feriado || aviso.finde) && <div style={{ fontSize: 9, fontWeight: 800, color: '#EF9F27' }}>{aviso.choque > 0 ? '⚠ choca con otros' : ''}{aviso.choque > 0 && (aviso.feriado || aviso.finde) ? ' · ' : ''}{aviso.feriado ? 'feriado: ' + aviso.feriado : (aviso.finde ? 'fin de semana' : '')}</div>}
+                  {over === ds && drag && aviso && !aviso.choque && !aviso.feriado && !aviso.finde && <div style={{ fontSize: 9, fontWeight: 800, color: '#3DDC84' }}>✓ Soltar acá</div>}
                   {fers.length > 2 && <div style={{ fontSize: 9, color: '#EF9F27' }} title={fers.slice(2).map(feriadoTitle).join('\n\n')}>+{fers.length - 2} feriado(s)</div>}
                   {list.slice(0, fers.length > 1 ? 2 : 3).map(it => {
                     const cc = canalColor(it.canal);
                     return (
                     <div key={it.id} onClick={e => { e.stopPropagation(); onOpen(it); }}
-                      title={(it.titulo || '') + ' · ' + canalLabel(it.canal) + ' · ' + it.estado}
-                      style={{ fontSize: 10, fontWeight: 700, color: cc, background: cc + '22', borderRadius: 4, borderLeft: `3px solid ${ESTADO_COLOR[it.estado] || C.muted}`, padding: '2px 5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      draggable={isAdmin} onDragStart={e => { setDrag(it); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.id); } catch (x) {} }}
+                      onDragEnd={() => { setDrag(null); setOver(null); }}
+                      title={(it.titulo || '') + ' · ' + canalLabel(it.canal) + ' · ' + it.estado + (isAdmin ? ' · arrastralo a otro día para reprogramar' : '')}
+                      style={{ cursor: isAdmin ? 'grab' : 'pointer', opacity: drag && drag.id === it.id ? .45 : 1, fontSize: 10, fontWeight: 700, color: cc, background: cc + '22', borderRadius: 4, borderLeft: `3px solid ${ESTADO_COLOR[it.estado] || C.muted}`, padding: '2px 5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {it.titulo || '(sin título)'}
                     </div>
                   ); })}
@@ -954,10 +995,31 @@
           </div>
           </div>
 
+          <div style={{ display: sideOpen ? 'block' : 'none', position: (wide ? 'sticky' : 'static'), top: 12, alignSelf: 'start' }}>
+            <PanelCtx.Provider value={ctxVal}>
+              <div style={{ ...CARD, padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', maxHeight: wide ? 'calc(100vh - 40px)' : 'none' }}>
+                <div style={{ display: 'flex', gap: 4, padding: 8, borderBottom: `1px solid ${C.border}`, flexWrap: 'wrap' }}>
+                  {[['sugerencias', '💡 Ideas'], ['alertas', '⚠ Alertas'], ['duplicar', '⧉ Duplicar'], ['radar', '📌 Radar']].map(([k, l]) => (
+                    <button key={k} onClick={() => cambiarSideTab(k)} style={{ padding: '5px 10px', borderRadius: 7, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 800, background: sideTab === k ? C.accent : C.card2, color: sideTab === k ? '#0D0D0D' : C.subtle, display: 'flex', alignItems: 'center', gap: 5 }}>
+                      {l}{(cuentas[k] || 0) > 0 && <span style={{ fontSize: 9, fontWeight: 800, borderRadius: 999, padding: '0 6px', background: sideTab === k ? 'rgba(0,0,0,.18)' : '#EF9F27', color: '#0D0D0D' }}>{cuentas[k]}</span>}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ padding: 12, overflowY: 'auto' }}>
+                  <SugerenciasPanel items={items} year={year} month={month} ferOv={ferOv} cfg={cfg} isAdmin={isAdmin} onCrear={onCrearSug} />
+                  <AlertasPanel items={items} year={year} month={month} ajustes={cfg.ajustes} isAdmin={isAdmin} onAjustes={onAjustes} onOpen={onOpen} />
+                  <DuplicarPanel items={items} year={year} month={month} ferOv={ferOv} cfg={cfg} isAdmin={isAdmin} onBulk={onBulk} />
+                  {children}
+                </div>
+              </div>
+            </PanelCtx.Provider>
+          </div>
+          </div>
+
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 6 }}>
             <Acordeon id="fer-mes" titulo={'🏳 Feriados de ' + MONTH_NAMES[month] + ' ' + year} badge={ferMes.length} defaultOpen={true}>
               {ferMes.length === 0
-                ? <div style={{ fontSize: 12, color: C.muted }}>{ferAnio.length === 0 ? 'Todavía no hay feriados cargados para ' + year + '.' : 'No hay feriados este mes' + (paisesSel.length ? ' para los países elegidos.' : '.')}</div>
+                ? <div style={{ fontSize: 12, color: C.muted }}>{ferAnio.length === 0 ? 'Todavía no hay feriados cargados para ' + year + '.' : 'No hay feriados este mes' + (paisesEf.length ? ' para los países elegidos.' : '.')}</div>
                 : <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {ferMes.map((f, i) => {
                       const fc = FER_TIPO_COLOR[f.tipo] || '#EF9F27';
@@ -976,12 +1038,6 @@
                   </div>}
               {isAdmin && <button onClick={() => onNuevoFeriado(year, year + '-' + String(month + 1).padStart(2, '0') + '-01')} style={{ marginTop: 10, fontSize: 11, fontWeight: 700, color: C.accent, background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 7, padding: '5px 10px', cursor: 'pointer' }}>➕ Agregar feriado</button>}
             </Acordeon>
-
-            <SugerenciasPanel items={items} year={year} month={month} ferOv={ferOv} cfg={cfg} isAdmin={isAdmin} onCrear={onCrearSug} />
-            <AlertasPanel items={items} year={year} month={month} ajustes={cfg.ajustes} isAdmin={isAdmin} onAjustes={onAjustes} onOpen={onOpen} />
-            <DuplicarPanel items={items} year={year} month={month} ferOv={ferOv} cfg={cfg} isAdmin={isAdmin} onBulk={onBulk} />
-
-            {children}
 
             <Acordeon id="leyenda" titulo="🎨 Referencias y colores" defaultOpen={false}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 11, color: C.muted }}>
@@ -1887,6 +1943,38 @@
     }
 
     // ── App ───────────────────────────────────────────────────────────────────
+    // ── Filtros fijos (país, pilar, estado, canal) ────────────────────────────
+    const FILTROS_VACIOS = { paises: [], pilares: [], estados: [], canales: [] };
+    function normFiltros(f) { const o = { ...FILTROS_VACIOS }; Object.keys(o).forEach(k => { o[k] = Array.isArray(f && f[k]) ? f[k] : []; }); return o; }
+    function filtroActivo(f) { return f.paises.length + f.pilares.length + f.estados.length + f.canales.length > 0; }
+    function aplicarFiltros(items, f, pilaresOv) {
+      if (!filtroActivo(f)) return items;
+      return items.filter(it => {
+        if (f.paises.length && !audSet(it).some(p => f.paises.indexOf(p) >= 0)) return false;
+        if (f.pilares.length && f.pilares.indexOf(pilarDe(it, pilaresOv)) < 0) return false;
+        if (f.estados.length && f.estados.indexOf(it.estado) < 0) return false;
+        if (f.canales.length && !asArr(it.canal).some(c => f.canales.indexOf(c) >= 0)) return false;
+        return true;
+      });
+    }
+    function FiltroBar({ filtros, onChange, total, mostrados }) {
+      const set = (k, v) => onChange({ ...filtros, [k]: v });
+      const act = filtroActivo(filtros);
+      const G = ({ t, children }) => <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ fontSize: 10, fontWeight: 800, color: C.muted, textTransform: 'uppercase', letterSpacing: '.05em' }}>{t}</span>{children}</div>;
+      return (
+        <div style={{ position: 'sticky', top: 0, zIndex: 30, background: 'rgba(13,13,13,.94)', backdropFilter: 'blur(6px)', border: `1px solid ${C.border}`, borderRadius: 10, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <G t="País"><ChipMulti small opciones={PAISES.filter(p => p !== 'Global')} valor={filtros.paises} onChange={v => set('paises', v)} title={p => PAIS_NOMBRE[p]} /></G>
+          <G t="Pilar"><ChipMulti small opciones={PILARES} valor={filtros.pilares} onChange={v => set('pilares', v)} /></G>
+          <G t="Estado"><ChipMulti small opciones={ESTADOS} valor={filtros.estados} onChange={v => set('estados', v)} /></G>
+          <G t="Canal"><ChipMulti small opciones={CANALES} valor={filtros.canales} onChange={v => set('canales', v)} /></G>
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, fontSize: 11, color: act ? C.accent : C.muted, fontWeight: 700 }}>
+            {act ? <span>Mostrando {mostrados} de {total}</span> : <span>{total} comunicados</span>}
+            {act && <button onClick={() => onChange({ ...FILTROS_VACIOS })} style={{ fontSize: 11, fontWeight: 800, color: C.text, background: C.card2, border: `1px solid ${C.border}`, borderRadius: 7, padding: '4px 10px', cursor: 'pointer' }}>Limpiar</button>}
+          </div>
+        </div>
+      );
+    }
+
     function App() {
       const user = window.INITIAL_USER;
       const [items, setItems] = useState(window.INITIAL_DATA || []);
@@ -1927,6 +2015,8 @@
           }).withFailureHandler(() => {}).getConfig(key);
         });
       }, []);
+      const [filtros, _setFiltros] = useState(() => normFiltros(lsGet('nubiral_filtros', null)));
+      const setFiltros = f => { _setFiltros(f); lsSet('nubiral_filtros', f); };
       const setPilar = (id, pilar) => { const n = { ...cfgRef.current.pilares }; if (pilar) n[id] = pilar; else delete n[id]; guardarCfg('pilares', n); };
       // Feriados editables: base en este archivo + cambios guardados (navegador y, si está activada, la base)
       const [feriadoOv, setFeriadoOv] = useState(() => lsGet(FER_LS, {}));
@@ -2010,6 +2100,20 @@
         next(0);
       };
       const onDeleted = id => setItems(p => p.filter(x => x.id !== id));
+      const itemsF = useMemo(() => aplicarFiltros(items, filtros, cfg.pilares), [items, filtros, cfg.pilares]);
+      // Reprogramar arrastrando: guarda al instante y revierte si falla
+      const moverItem = (it, ds) => {
+        const antes = it.fecha;
+        const nuevo = { ...it, fecha: ds };
+        setItems(p => p.map(x => x.id === it.id ? nuevo : x));
+        const al = alertasCandidato(items, { id: it.id, fecha: ds, audiencia: it.audiencia, tipo: it.tipo }, cfg.ajustes).length;
+        const fe = feriadosDeDia(ds, audSet(it), feriadoOv);
+        const nota = (al ? ' · ⚠ choca con otros comunicados' : '') + (fe.length ? ' · feriado: ' + fe[0].nombre : '');
+        google.script.run.withSuccessHandler(r => {
+          if (r && r.success) flash('Movido a ' + fechaCorta(ds) + nota + '.');
+          else { setItems(p => p.map(x => x.id === it.id ? { ...x, fecha: antes } : x)); flash('No se pudo mover: ' + ((r && r.error) || 'error')); }
+        }).withFailureHandler(() => { setItems(p => p.map(x => x.id === it.id ? { ...x, fecha: antes } : x)); flash('No se pudo mover. Revisá la conexión.'); }).updateItem(it.id, nuevo);
+      };
       const refrescar = () => {
         setRefreshing(true);
         fetch(window.API_URL + '?action=bootstrap&email=' + encodeURIComponent(user.email), { credentials: 'omit' })
@@ -2021,7 +2125,7 @@
       const tabs = [['calendar', 'Calendario'], ['lista', 'Lista'], ['plan', 'Plan anual'], ['feriados', 'Feriados'], ['metrics', 'Métricas'], ['templates', 'Templates']].concat(user.isAdmin ? [['personas', 'Personas']] : []).concat([['aprobar', 'Mis aprobaciones']]);
 
       return (
-        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '20px 16px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ maxWidth: view === 'calendar' ? 1480 : 1100, margin: '0 auto', padding: '20px 16px', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <div><div style={{ fontSize: 15, fontWeight: 900, color: C.accent }}>Nubiral</div><div style={{ fontSize: 10, color: C.muted }}>Comunicaciones Internas</div></div>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -2040,14 +2144,16 @@
             Entraste como <b>{user.email || '(sin mail)'}</b> en <b>modo lectura</b>. Si tu mail está en la lista de admins y aún así ves esto, en Apps Script falta <b>redeployar una versión nueva</b>. Si el mail no es el correcto, tocá <b>Salir</b> y volvé a entrar con tu mail de admin.
           </div>}
 
-          {view === 'calendar' && <Calendario items={items} isAdmin={user.isAdmin} ferOv={feriadoOv} cfg={cfg} onOpen={onOpen} onReplicar={onReplicar} onEditFeriado={onEditFeriado} onNuevoFeriado={onNuevoFeriado} onCrearSug={onCrearSug} onBulk={bulkCreate} onAjustes={a => guardarCfg('ajustes', a)} flash={flash}>
+          {['calendar', 'lista', 'plan', 'metrics'].indexOf(view) >= 0 && <FiltroBar filtros={filtros} onChange={setFiltros} total={items.length} mostrados={itemsF.length} />}
+
+          {view === 'calendar' && <Calendario items={items} itemsVista={itemsF} paisesFiltro={filtros.paises} onMover={moverItem} isAdmin={user.isAdmin} ferOv={feriadoOv} cfg={cfg} onOpen={onOpen} onReplicar={onReplicar} onEditFeriado={onEditFeriado} onNuevoFeriado={onNuevoFeriado} onCrearSug={onCrearSug} onBulk={bulkCreate} onAjustes={a => guardarCfg('ajustes', a)} flash={flash}>
             <RadarPanel items={items} isAdmin={user.isAdmin} onOpen={onOpen} onCargar={onReplicar} />
           </Calendario>}
-          {view === 'lista' && <ListaView items={items} isAdmin={user.isAdmin} onOpen={onOpen} pilares={cfg.pilares} />}
-          {view === 'plan' && <PlanView items={items} cfg={cfg} isAdmin={user.isAdmin} onPilar={setPilar} onAjustes={a => guardarCfg('ajustes', a)} onOpen={onOpen} />}
+          {view === 'lista' && <ListaView items={itemsF} isAdmin={user.isAdmin} onOpen={onOpen} pilares={cfg.pilares} />}
+          {view === 'plan' && <PlanView items={itemsF} cfg={cfg} isAdmin={user.isAdmin} onPilar={setPilar} onAjustes={a => guardarCfg('ajustes', a)} onOpen={onOpen} />}
           {view === 'personas' && user.isAdmin && <PersonasView personas={cfg.personas} onGuardar={v => guardarCfg('personas', v, true)} onCrear={onCrearPersonas} ferOv={feriadoOv} flash={flash} />}
           {view === 'feriados' && <FeriadosView ferOv={feriadoOv} isAdmin={user.isAdmin} sync={ferSync} onEditar={onEditFeriado} onNuevo={onNuevoFeriado} onRestaurarAnio={restaurarAnio} onRestaurarFeriado={restaurarFeriado} onSincronizar={sincronizarAhora} />}
-          {view === 'metrics' && <Metricas items={items} />}
+          {view === 'metrics' && <Metricas items={itemsF} />}
           {view === 'templates' && <Biblioteca templates={templates} setTemplates={setTemplates} isAdmin={user.isAdmin} flash={flash} />}
           {view === 'aprobar' && <MisAprobaciones email={user.email} flash={flash} />}
 
