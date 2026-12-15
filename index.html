@@ -179,7 +179,9 @@
           updateTemplate: function (id, t) { post('updateTemplate', { id: id, t: t }); return r; },
           deleteTemplate: function (id) { post('deleteTemplate', { id: id }); return r; },
           getFeriados: function () { post('getFeriados', {}); return r; },
-          saveFeriados: function (data) { post('saveFeriados', { data: data }); return r; }
+          saveFeriados: function (data) { post('saveFeriados', { data: data }); return r; },
+          getConfig: function (key) { post('getConfig', { key: key }); return r; },
+          saveConfig: function (key, data) { post('saveConfig', { key: key, data: data }); return r; }
         };
         return r;
       }
@@ -277,6 +279,214 @@
         .map(it => ({ md: it.fecha.slice(5), anio: year - 1, tipo: it.tipo, titulo: it.titulo, objetivo: it.objetivo, canal: it.canal, audiencia: it.audiencia, responsable: it.responsable }));
       const vistos = {}; prev.forEach(h => { vistos[norm(h.titulo)] = true; });
       return prev.concat((window.INITIAL_HISTORICO || []).filter(h => !vistos[norm(h.titulo)]));
+    }
+
+    // ══ Ajustes sincronizados: pilares por comunicado, límites de carga, personas (PeopleForce) ══
+    const CFG_LS = 'nubiral_cfg_';
+    const PILARES = ['Cultura', 'Beneficios', 'Desarrollo', 'Cumplimiento y calidad', 'Info corporativa'];
+    const PILAR_COLOR = { 'Cultura': '#E879F9', 'Beneficios': '#3DDC84', 'Desarrollo': '#4DA3FF', 'Cumplimiento y calidad': '#EF9F27', 'Info corporativa': '#8A8F98' };
+    const PILAR_META_DEF = { 'Cultura': 30, 'Beneficios': 20, 'Desarrollo': 25, 'Cumplimiento y calidad': 10, 'Info corporativa': 15 };
+    const PILAR_TIPO = { 'efemerides': 'Cultura', 'eventos internos': 'Cultura', 'ranking / gptw': 'Cultura', 'beneficios': 'Beneficios', 'capacitaciones': 'Desarrollo', 'auditoria interna': 'Cumplimiento y calidad' };
+    const PILAR_REGLAS = [
+      [/\biso\b|auditor|calidad|politica|cumplimiento|r\.0\d\d|seguridad de la info/, 'Cumplimiento y calidad'],
+      [/beneficio|haberes|ganancias|kit escolar|wellhub|guarder|vacacion|referid|dias libres|dias nubiral|regalo|tarjeta/, 'Beneficios'],
+      [/capacit|formacion|certific|workshop|bootcamp|evaluacion|desempeno|autoeval|feedback|taller|nubicv/, 'Desarrollo'],
+      [/gptw|great place|clima|wellness|reconoc|nubiral plus|teammate|aniversario|family|point|fiesta|cumplea|bienvenid|celebr|dia del|dia de la|dia de los/, 'Cultura'],
+    ];
+    const PILAR_IDEAS = {
+      'Cultura': { titulo: 'Reconocimiento / Nubiral Plus', tipo: 'Eventos Internos', objetivo: 'Celebrar' },
+      'Beneficios': { titulo: 'Recordatorio de beneficios', tipo: 'Beneficios', objetivo: 'Informar' },
+      'Desarrollo': { titulo: 'Oportunidades de formación y certificaciones', tipo: 'Capacitaciones', objetivo: 'Formación' },
+      'Cumplimiento y calidad': { titulo: 'Recordatorio de calidad (ISO 9001)', tipo: 'Auditoría Interna', objetivo: 'Informar' },
+    };
+    function nrm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
+    function pilarAuto(it) {
+      const txt = nrm((it.titulo || '') + ' ' + (it.objetivo || ''));
+      for (let i = 0; i < PILAR_REGLAS.length; i++) if (PILAR_REGLAS[i][0].test(txt)) return PILAR_REGLAS[i][1];
+      return PILAR_TIPO[nrm(it.tipo)] || 'Info corporativa';
+    }
+    function pilarDe(it, over) { return (over && it.id && over[it.id]) || pilarAuto(it); }
+    function defAjustes() { return { maxSemana: 4, ignorarEfemerides: true, meta: { ...PILAR_META_DEF } }; }
+    function normAjustes(a) { const d = defAjustes(); return { ...d, ...(a || {}), meta: { ...d.meta, ...((a && a.meta) || {}) } }; }
+
+    // ── Alertas de carga: choque el mismo día / demasiados en la semana (por audiencia) ──
+    const PAISES_REALES = PAISES.filter(p => p !== 'Global');
+    function audSet(it) { const a = asArr(it.audiencia).filter(Boolean); return (!a.length || a.indexOf('Global') >= 0) ? PAISES_REALES : a.filter(p => PAISES_REALES.indexOf(p) >= 0); }
+    function lunesDe(ds) { const d = parseDS(ds); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return toDS(d); }
+    function alertasDe(items, aj) {
+      const out = [];
+      const act = (items || []).filter(it => it.fecha && it.fecha.length === 10 && !(aj.ignorarEfemerides && nrm(it.tipo) === 'efemerides'));
+      const porDia = {}; act.forEach(it => { (porDia[it.fecha] = porDia[it.fecha] || []).push(it); });
+      Object.keys(porDia).forEach(ds => {
+        const L = porDia[ds]; if (L.length < 2) return;
+        const g = {};
+        PAISES_REALES.forEach(p => { const ids = L.filter(it => audSet(it).indexOf(p) >= 0); if (ids.length >= 2) { const k = ids.map(x => x.id).sort().join('|'); (g[k] = g[k] || { items: ids, paises: [] }).paises.push(p); } });
+        Object.keys(g).forEach(k => out.push({ tipo: 'dia', fecha: ds, items: g[k].items, paises: g[k].paises }));
+      });
+      const porSem = {}; act.forEach(it => { const k = lunesDe(it.fecha); (porSem[k] = porSem[k] || []).push(it); });
+      Object.keys(porSem).forEach(ws => {
+        const L = porSem[ws], g = {};
+        PAISES_REALES.forEach(p => { const ids = L.filter(it => audSet(it).indexOf(p) >= 0); if (ids.length > aj.maxSemana) { const k = ids.map(x => x.id).sort().join('|'); (g[k] = g[k] || { items: ids, paises: [] }).paises.push(p); } });
+        Object.keys(g).forEach(k => out.push({ tipo: 'semana', fecha: ws, items: g[k].items, paises: g[k].paises }));
+      });
+      return out.sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.tipo < b.tipo ? -1 : 1));
+    }
+    function alertasCandidato(items, cand, aj) {
+      const rest = (items || []).filter(it => !cand.id || it.id !== cand.id);
+      const c = { ...cand, id: '__cand' };
+      return alertasDe(rest.concat([c]), aj).filter(a => a.items.some(it => it.id === '__cand'));
+    }
+
+    // ── Días hábiles / ajuste de fechas al duplicar ──
+    function feriadosDeDia(ds, aud, ferOv) {
+      const set = (aud && aud.length) ? aud : PAISES_REALES;
+      return feriadosDelAnio(parseInt(ds.slice(0, 4), 10), ferOv).filter(x => x.fecha === ds && x.tipo !== 'Informativo' && (asArr(x.paises).indexOf('Global') >= 0 || asArr(x.paises).some(p => set.indexOf(p) >= 0)));
+    }
+    function esHabil(ds, aud, ferOv) { return !esFinDeSemana(ds) && feriadosDeDia(ds, aud, ferOv).length === 0; }
+    function sumarDias(ds, n) { const d = parseDS(ds); d.setDate(d.getDate() + n); return toDS(d); }
+    function diaHabilAnterior(ds, aud, ferOv) { let s = sumarDias(ds, -1); for (let i = 0; i < 10 && !esHabil(s, aud, ferOv); i++) s = sumarDias(s, -1); return s; }
+    function mismoDiaOtroAnio(md, year) { if (md === '02-29' && new Date(year, 1, 29).getMonth() !== 1) return year + '-02-28'; return year + '-' + md; }
+    function ajustarFecha(ds, aud, ferOv, tipo) {
+      if (nrm(tipo) === 'efemerides') return { fecha: ds, motivo: '' };
+      let s = ds, motivo = '';
+      for (let i = 0; i < 10; i++) {
+        if (esHabil(s, audSet({ audiencia: aud }), ferOv)) break;
+        if (!motivo) { const fe = feriadosDeDia(s, audSet({ audiencia: aud }), ferOv); motivo = fe.length ? ('feriado: ' + fe[0].nombre) : diaSemana(s); }
+        s = sumarDias(s, 1);
+      }
+      return { fecha: s, motivo: s === ds ? '' : ('se movió desde el ' + fechaCorta(ds) + ' (' + motivo + ')') };
+    }
+
+    // ── Templates con variables {nombre}, {fecha}… y versiones (@@ EN, @@ COL) ──
+    const VARS_AYUDA = ['nombre', 'fecha', 'fecha_larga', 'dia', 'hora', 'pais', 'titulo', 'responsable', 'link'];
+    const VER_LABEL = { ES: 'Español', EN: 'English', PT: 'Português', ARG: 'Argentina', COL: 'Colombia', MX: 'México', CH: 'Chile', URU: 'Uruguay' };
+    const RE_VAR = /\{([a-zA-Z_áéíóúñ0-9]+)\}/g;
+    function varsDe(texto) { const s = []; String(texto || '').replace(RE_VAR, (m, k) => { if (s.indexOf(k) < 0) s.push(k); return m; }); return s; }
+    function valoresAuto(f) {
+      const v = {};
+      if (f.fecha && f.fecha.length === 10) {
+        const d = parseDS(f.fecha);
+        v.fecha = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+        v.dia = diaSemana(f.fecha); v.fecha_larga = v.dia + ' ' + d.getDate() + ' de ' + MONTH_NAMES[d.getMonth()].toLowerCase(); v.anio = String(d.getFullYear());
+      }
+      const aud = asArr(f.audiencia).filter(Boolean); if (aud.length) v.pais = aud.map(p => PAIS_NOMBRE[p] || p).join(', ');
+      if (f.titulo) v.titulo = f.titulo; if (f.responsable) v.responsable = f.responsable;
+      return v;
+    }
+    function aplicarVars(texto, vals) { return String(texto || '').replace(RE_VAR, (m, k) => (vals[k] != null && vals[k] !== '') ? vals[k] : m); }
+    function parseVersiones(texto) {
+      const out = []; let cur = { clave: 'ES', lineas: [] };
+      String(texto || '').split('\n').forEach(l => { const m = l.match(/^\s*@@\s*([A-Za-z]{2,5})\s*$/); if (m) { out.push(cur); cur = { clave: m[1].toUpperCase(), lineas: [] }; } else cur.lineas.push(l); });
+      out.push(cur);
+      return out.map(v => ({ clave: v.clave, texto: v.lineas.join('\n').trim() })).filter(v => v.texto);
+    }
+    function textoPlano(texto) { const v = parseVersiones(texto); return v.length ? v[0].texto : String(texto || ''); }
+
+    // ── Asistente de redacción: ranking de templates parecidos + borrador local de respaldo ──
+    function rankTemplates(f) {
+      const tpls = window.INITIAL_TEMPLATES || [];
+      const words = nrm((f.titulo || '') + ' ' + (f.objetivo || '')).split(/[^a-z0-9]+/).filter(w => w.length > 3);
+      const tipo = nrm(f.tipo).split(' ')[0];
+      return tpls.map(t => {
+        const hay = nrm((t.categoria || '') + ' ' + (t.titulo || '') + ' ' + (t.texto || ''));
+        let s = 0; words.forEach(w => { if (hay.indexOf(w) >= 0) s += 2; });
+        if (tipo && nrm(t.categoria).indexOf(tipo) >= 0) s += 1;
+        return { t: t, s: s };
+      }).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+    }
+    const TONOS = {
+      cercano: { ap: 'Nubirals, ¡buenas! 👋', ci: '¡Gracias!' },
+      formal: { ap: 'Estimados colaboradores y colaboradoras,', ci: 'Quedamos a disposición ante cualquier consulta. Saludos cordiales.' },
+      festivo: { ap: 'Nubirals, ¡tenemos algo para celebrar! 🎉', ci: '¡A disfrutarlo juntos! 🚀' },
+      urgente: { ap: 'Nubirals, un aviso importante ⚠️', ci: 'Por favor, tengan esto presente. ¡Gracias!' },
+    };
+    function borradorLocal(f, tono, detalle) {
+      const t = TONOS[tono] || TONOS.cercano;
+      const rk = rankTemplates(f);
+      const vals = valoresAuto(f);
+      const mid = (detalle && detalle.trim()) ? detalle.trim() : ('Les compartimos información sobre ' + (f.titulo || 'esta novedad') + '.' + (vals.fecha_larga ? ' Será el ' + vals.fecha_larga + '.' : ''));
+      if (rk.length && rk[0].s >= 3) {
+        const base = aplicarVars(textoPlano(rk[0].t.texto), vals);
+        return { texto: base, fuente: 'a partir del template "' + rk[0].t.titulo + '"' };
+      }
+      return { texto: t.ap + '\n\n' + mid + '\n\n[Completá acá el detalle: fechas, links, a quién aplica…]\n\n' + t.ci, fuente: 'borrador base' };
+    }
+
+    // ── PeopleForce: importar CSV de personas (cumpleaños, ingresos, aniversarios) ──
+    function parseCSV(text) {
+      const t = String(text || '').replace(/^﻿/, ''); const first = t.split('\n')[0] || '';
+      const nc = (first.match(/,/g) || []).length, ns = (first.match(/;/g) || []).length, nt = (first.match(/\t/g) || []).length;
+      const delim = (ns > nc && ns >= nt) ? ';' : (nt > nc ? '\t' : ',');
+      const rows = []; let row = [], cur = '', q = false;
+      for (let i = 0; i < t.length; i++) {
+        const ch = t[i];
+        if (q) { if (ch === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+        else if (ch === '"') q = true;
+        else if (ch === delim) { row.push(cur); cur = ''; }
+        else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some(x => x.trim() !== '')) rows.push(row); row = []; }
+        else cur += ch;
+      }
+      row.push(cur); if (row.some(x => x.trim() !== '')) rows.push(row);
+      return rows;
+    }
+    function parseFechaFlex(s) {
+      s = String(s || '').trim(); if (!s) return null;
+      let m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/); if (m) return [+m[1], +m[2], +m[3]];
+      m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/);
+      if (m) { const a = +m[1], b = +m[2]; let y = +m[3]; if (y < 100) y += y > 30 ? 1900 : 2000; if (b > 12 && a <= 12) return [y, a, b]; return [y, b, a]; }
+      return null;
+    }
+    function paisCodigo(s) {
+      const x = nrm(s);
+      if (/^(ar|arg|argentina)/.test(x)) return 'ARG'; if (/^(co|col|colombia)/.test(x)) return 'COL';
+      if (/^(mx|mex|mexico|méxico)/.test(x)) return 'MX'; if (/^(cl|ch|chi|chile)/.test(x)) return 'CH';
+      if (/^(uy|uru|uruguay)/.test(x)) return 'URU'; return '';
+    }
+    function personasDeCSV(rows) {
+      if (!rows.length) return { personas: [], error: 'El archivo está vacío.' };
+      const H = rows[0].map(nrm);
+      const find = (...res) => H.findIndex(x => res.some(r => r.test(x)));
+      const iFull = find(/^(nombre completo|full name|name|nombre y apellido|empleado|employee)$/);
+      const iFirst = find(/^(nombre|nombres|first name|first_name|firstname)$/);
+      const iLast = find(/^(apellido|apellidos|last name|last_name|lastname)$/);
+      const iNac = find(/nacim|birth|cumple/);
+      const iIng = find(/ingreso|hire|start date|fecha de alta|fecha de inicio|joining|incorporacion/);
+      const iPais = find(/^(pais|country|país)$/, /pais|country|ubicacion|location/);
+      const iEst = find(/^(estado|status)$/, /situacion/);
+      if (iNac < 0 && iIng < 0) return { personas: [], error: 'No encontré columnas de fecha de nacimiento ni de ingreso. Revisá los encabezados (ej: "Fecha de nacimiento", "Fecha de ingreso").' };
+      if (iFull < 0 && iFirst < 0) return { personas: [], error: 'No encontré la columna de nombre (ej: "Nombre", "Apellido" o "Nombre completo").' };
+      const personas = []; let excluidas = 0;
+      rows.slice(1).forEach(r => {
+        const est = iEst >= 0 ? nrm(r[iEst]) : '';
+        if (/inactiv|terminad|baja|dismiss|terminated|egres|desvincul/.test(est)) { excluidas++; return; }
+        const nombre = iFull >= 0 ? String(r[iFull] || '').trim() : (String(r[iFirst] || '').trim() + ' ' + (iLast >= 0 ? String(r[iLast] || '').trim() : '')).trim();
+        if (!nombre) return;
+        const nac = iNac >= 0 ? parseFechaFlex(r[iNac]) : null, ing = iIng >= 0 ? parseFechaFlex(r[iIng]) : null;
+        const p = { n: nombre, p: iPais >= 0 ? paisCodigo(r[iPais]) : '' };
+        if (nac) p.c = String(nac[1]).padStart(2, '0') + '-' + String(nac[2]).padStart(2, '0');
+        if (ing) p.i = ing[0] + '-' + String(ing[1]).padStart(2, '0') + '-' + String(ing[2]).padStart(2, '0');
+        if (p.c || p.i) personas.push(p);
+      });
+      return { personas, excluidas, error: personas.length ? '' : 'No pude leer ninguna fila con fechas válidas.' };
+    }
+    function eventosPersonas(ps, year, month) {
+      const mm = String(month + 1).padStart(2, '0'); const cumples = [], anivs = [], ingresos = [];
+      (ps || []).forEach(p => {
+        if (p.c && p.c.slice(0, 2) === mm) cumples.push({ n: p.n, p: p.p, dia: +p.c.slice(3) });
+        if (p.i && p.i.slice(5, 7) === mm) { const a = year - (+p.i.slice(0, 4)), d = +p.i.slice(8, 10); if (a === 0) ingresos.push({ n: p.n, p: p.p, dia: d }); else if (a > 0) anivs.push({ n: p.n, p: p.p, dia: d, anios: a }); }
+      });
+      const ord = (a, b) => a.dia - b.dia || a.n.localeCompare(b.n);
+      return { cumples: cumples.sort(ord), anivs: anivs.sort((a, b) => b.anios - a.anios || ord(a, b)), ingresos: ingresos.sort(ord) };
+    }
+    function paisesDe(list) { const s = Array.from(new Set(list.map(x => x.p).filter(Boolean))); return s.length ? s : ['Global']; }
+    function copyCumples(ev, mes) { return '🎂 ¡Feliz cumple a quienes cumplen años en ' + mes.toLowerCase() + '!\n\n' + ev.map(e => '• ' + e.dia + ' — ' + e.n).join('\n') + '\n\n¡Que lo disfruten mucho! 🎉'; }
+    function copyAnivs(ev, mes) { return '🎉 ¡Celebramos los aniversarios de ' + mes.toLowerCase() + '!\n\n' + ev.map(e => '• ' + e.n + ' — ' + e.anios + (e.anios === 1 ? ' año' : ' años') + ' en Nubiral').join('\n') + '\n\nGracias por ser parte de esta historia. 💙'; }
+    function copyIngresos(ev, mes) { return '👋 ¡Bienvenidos a Nubiral!\n\nEste mes se sumaron:\n\n' + ev.map(e => '• ' + e.n + (e.p ? ' (' + (PAIS_NOMBRE[e.p] || e.p) + ')' : '')).join('\n') + '\n\n¡Les deseamos el mejor de los comienzos! 🚀'; }
+    function copyFeriado(fers) {
+      const dsF = fers[0].fecha, v = valoresAuto({ fecha: dsF });
+      const partes = fers.map(f => f.nombre + ' (' + asArr(f.paises).map(p => PAIS_NOMBRE[p] || p).join(', ') + ')');
+      const tipo = fers.every(f => f.tipo === 'No laborable') ? 'día no laborable' : 'feriado';
+      return 'Nubirals, esperamos se encuentren muy bien. Les informamos que el ' + v.fecha_larga + ' es ' + tipo + ': ' + partes.join('; ') + '. Recuerden conversar con sus líderes, si fuera necesario, para coordinar y garantizar el cumplimiento de los compromisos asumidos con clientes y proveedores.';
     }
 
     const INP = { width: '100%', padding: '9px 12px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.card2, color: C.text, fontSize: 13, outline: 'none' };
@@ -398,7 +608,7 @@
     }
 
     // ── Modal de comunicado (crear/editar/replicar) ───────────────────────────
-    function ItemModal({ item, prefillDate, replicarDe, isAdmin, ferOv, onClose, onSaved, onDeleted, flash }) {
+    function ItemModal({ item, prefillDate, replicarDe, isAdmin, ferOv, items, cfg, onDuplicar, onClose, onSaved, onDeleted, flash }) {
       const editing = !!(item && item.id);
       const base = replicarDe || item || {};
       const [f, setF] = useState(() => Object.assign({
@@ -410,16 +620,34 @@
       const [aprobarModal, setAprobarModal] = useState(false);
       const [sugiriendo, setSugiriendo] = useState(false);
       const set = (k, v) => setF(p => ({ ...p, [k]: v }));
+      const [pilarSel, setPilarSel] = useState(() => (item && item.id && cfg.pilares[item.id]) || (replicarDe && replicarDe.id && cfg.pilares[replicarDe.id]) || '');
+      const [tpl, setTpl] = useState(null);
+      const [vv, setVv] = useState({});
+      const [tono, setTono] = useState('cercano');
+      const [idioma, setIdioma] = useState('ES');
+      const [detalle, setDetalle] = useState('');
       const sugerirIA = () => {
         if (!f.titulo.trim() && !f.tipo) { flash('Completá al menos el tipo o el título para sugerir.'); return; }
         setSugiriendo(true);
+        const va = valoresAuto(f);
+        const ej = rankTemplates(f).slice(0, 2).map(x => ({ titulo: x.t.titulo, texto: textoPlano(x.t.texto).slice(0, 700) }));
+        const datos = { tipo: f.tipo, titulo: f.titulo, objetivo: f.objetivo, canal: asArr(f.canal).join(', '), audiencia: asArr(f.audiencia).join(', '), tono: tono, idioma: idioma, detalle: detalle, fecha: va.fecha_larga || '', pilar: pilarSel || pilarAuto(f), ejemplos: ej };
+        const respaldo = msg => { const b = borradorLocal(f, tono, detalle); set('copy', b.texto); flash(msg + ' Te dejé un borrador ' + b.fuente + ' para editar.'); };
         google.script.run.withSuccessHandler(r => {
           setSugiriendo(false);
           if (r && r.success && r.copy) { set('copy', r.copy); flash(r.fuente ? ('Borrador generado — ' + r.fuente) : 'Borrador generado con IA'); }
-          else { set('copy', borradorPlantilla(f)); flash('IA no disponible, te dejé un borrador base para editar.'); }
-        }).withFailureHandler(() => { setSugiriendo(false); set('copy', borradorPlantilla(f)); flash('Sin conexión con la IA, te dejé un borrador base para editar.'); })
-          .sugerirCopy({ tipo: f.tipo, titulo: f.titulo, objetivo: f.objetivo, canal: asArr(f.canal).join(', '), audiencia: asArr(f.audiencia).join(', ') });
+          else respaldo('IA no disponible.');
+        }).withFailureHandler(() => { setSugiriendo(false); respaldo('Sin conexión con la IA.'); }).sugerirCopy(datos);
       };
+      const verTextoDe = t => { const v = t.vers.find(x => x.clave === t.ver); return v ? v.texto : ''; };
+      const aplicarTpl = (texto, extra) => { set('copy', aplicarVars(texto, { ...valoresAuto(f), ...extra })); };
+      const elegirTpl = idx => {
+        const t = (window.INITIAL_TEMPLATES || [])[idx]; if (!t) { setTpl(null); return; }
+        const vers = parseVersiones(t.texto); if (!vers.length) return;
+        const aud = asArr(f.audiencia); const pref = vers.find(v => aud.length === 1 && v.clave === aud[0]) || vers[0];
+        setTpl({ t: t, vers: vers, ver: pref.clave }); setVv({}); aplicarTpl(pref.texto, {});
+      };
+      const cambiarVersion = clave => { const nt = { ...tpl, ver: clave }; setTpl(nt); aplicarTpl(verTextoDe(nt), vv); };
       const readOnly = !isAdmin;
       // Aviso si la fecha elegida cae en feriado de los países de la audiencia o en fin de semana
       const ferDia = useMemo(() => {
@@ -428,14 +656,16 @@
         return feriadosDelAnio(parseInt(f.fecha.slice(0, 4), 10), ferOv).filter(x => x.fecha === f.fecha && (aud.length === 0 || asArr(x.paises).indexOf('Global') >= 0 || asArr(x.paises).some(p => aud.indexOf(p) >= 0)));
       }, [f.fecha, f.audiencia, ferOv]);
       const esFinde = !!(f.fecha && f.fecha.length === 10 && esFinDeSemana(f.fecha));
+      const alertasMod = useMemo(() => (!f.fecha || f.fecha.length < 10) ? [] : alertasCandidato(items || [], { id: editing ? f.id : undefined, fecha: f.fecha, audiencia: f.audiencia, tipo: f.tipo }, cfg.ajustes), [items, f.fecha, f.audiencia, f.tipo, cfg.ajustes]);
 
       const guardar = () => {
         if (!f.titulo.trim()) { flash('Ponele un título.'); return; }
         setSaving(true);
         const payload = { ...f, canal: asArr(f.canal), audiencia: asArr(f.audiencia) };
+        Object.keys(payload).forEach(k => { if (k.indexOf('__') === 0) delete payload[k]; });
         const handler = r => {
           setSaving(false);
-          if (r && r.success) { onSaved(editing ? payload : { ...payload, id: r.id }); onClose(); }
+          if (r && r.success) { onSaved(editing ? payload : { ...payload, id: r.id }, pilarSel); onClose(); }
           else flash('Error: ' + ((r && r.error) || 'No se pudo guardar.'));
         };
         const runner = google.script.run.withSuccessHandler(handler).withFailureHandler(() => { setSaving(false); flash('Error al guardar.'); });
@@ -458,7 +688,7 @@
             </div>
 
             {replicarDe && <div style={{ fontSize: 12, color: C.accent, background: 'rgba(223,255,81,.08)', border: `1px solid ${C.accent}55`, borderRadius: 8, padding: '8px 12px' }}>
-              ↻ Partiendo de una comunicación previa{replicarDe.anio ? ` (histórico ${replicarDe.anio})` : ' del radar'}. Ajustá la fecha y lo que necesites, y guardá para crearla como comunicado nuevo.
+              {replicarDe.__banner || ('↻ Partiendo de una comunicación previa' + (replicarDe.anio ? ` (histórico ${replicarDe.anio})` : ' del radar') + '. Ajustá la fecha y lo que necesites, y guardá para crearla como comunicado nuevo.')}
             </div>}
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -472,6 +702,11 @@
             {(ferDia.length > 0 || esFinde) && <div style={{ fontSize: 12, color: '#EF9F27', background: 'rgba(239,159,39,.08)', border: '1px solid rgba(239,159,39,.35)', borderRadius: 8, padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 3 }}>
               {ferDia.map((x, i) => <div key={i}>⚠ Ese día es {x.tipo === 'Feriado' ? 'feriado' : x.tipo.toLowerCase()} en <b>{asArr(x.paises).join('/')}</b>: {x.nombre}</div>)}
               {esFinde && <div>⚠ Ese día cae {diaSemana(f.fecha)} (fin de semana).</div>}
+            </div>}
+            {alertasMod.length > 0 && <div style={{ fontSize: 12, color: '#EF9F27', background: 'rgba(239,159,39,.08)', border: '1px solid rgba(239,159,39,.35)', borderRadius: 8, padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 3 }}>
+              {alertasMod.map((a, i) => { const otros = a.items.filter(x => x.id !== '__cand'); return a.tipo === 'dia'
+                ? <div key={i}>⚠ Ya hay {otros.length} comunicado(s) ese día para <b>{a.paises.join('/')}</b>: {otros.map(x => x.titulo).join(' · ')}</div>
+                : <div key={i}>⚠ Esa semana ya habría <b>{a.items.length}</b> comunicados para <b>{a.paises.join('/')}</b> (máximo recomendado {cfg.ajustes.maxSemana}). Considerá moverlo.</div>; })}
             </div>}
 
             <div><label style={LBL}>Acción / Tema</label><input disabled={readOnly} value={f.titulo} onChange={e => set('titulo', e.target.value)} placeholder="Título breve del comunicado" style={INP} /></div>
@@ -497,23 +732,49 @@
             </div>
             <div><label style={LBL}>Audiencia (país)</label><ChipMulti opciones={PAISES} valor={f.audiencia} onChange={v => set('audiencia', v)} disabled={readOnly} /></div>
 
-            <div><label style={LBL}>Responsable</label>
-              <select disabled={readOnly} value={f.responsable} onChange={e => set('responsable', e.target.value)} style={INP}>
-                <option value=""></option>
-                {RESPONSABLES.map(x => <option key={x} value={x}>{x}</option>)}
-              </select>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div><label style={LBL}>Responsable</label>
+                <select disabled={readOnly} value={f.responsable} onChange={e => set('responsable', e.target.value)} style={INP}>
+                  <option value=""></option>
+                  {RESPONSABLES.map(x => <option key={x} value={x}>{x}</option>)}
+                </select>
+              </div>
+              <div><label style={LBL}>Pilar</label>
+                <select disabled={readOnly} value={pilarSel} onChange={e => setPilarSel(e.target.value)} style={{ ...INP, color: PILAR_COLOR[pilarSel || pilarAuto(f)] }}>
+                  <option value="">Automático · {pilarAuto(f)}</option>
+                  {PILARES.map(x => <option key={x} value={x}>{x}</option>)}
+                </select>
+              </div>
             </div>
 
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <label style={LBL}>Copy</label>
-                {!readOnly && <button type="button" onClick={sugerirIA} disabled={sugiriendo} style={{ fontSize: 11, fontWeight: 700, color: sugiriendo ? C.muted : C.accent, background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 7, padding: '3px 9px', cursor: sugiriendo ? 'wait' : 'pointer', marginBottom: 5 }}>{sugiriendo ? 'Generando…' : '✨ Sugerir con IA'}</button>}
-              </div>
-              {!readOnly && (window.INITIAL_TEMPLATES || []).length > 0 && <select value="" onChange={e => { const t = (window.INITIAL_TEMPLATES || [])[e.target.value]; if (t) set('copy', t.texto); }}
+              <label style={LBL}>Copy</label>
+              {!readOnly && <div style={{ background: C.card2, border: `1px solid ${C.border}`, borderRadius: 10, padding: 10, display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: C.accent }}>✨ Asistente de redacción</span>
+                  <select value={tono} onChange={e => setTono(e.target.value)} style={{ ...INP, width: 'auto', padding: '4px 8px', fontSize: 11 }}>
+                    <option value="cercano">Tono cercano</option><option value="formal">Tono formal</option><option value="festivo">Tono festivo</option><option value="urgente">Tono urgente</option>
+                  </select>
+                  <select value={idioma} onChange={e => setIdioma(e.target.value)} style={{ ...INP, width: 'auto', padding: '4px 8px', fontSize: 11 }}>
+                    <option value="ES">Español</option><option value="EN">English</option>
+                  </select>
+                  <button type="button" onClick={sugerirIA} disabled={sugiriendo} style={{ marginLeft: 'auto', fontSize: 11, fontWeight: 800, color: sugiriendo ? C.muted : '#0D0D0D', background: sugiriendo ? 'transparent' : C.accent, border: `1px solid ${C.border}`, borderRadius: 7, padding: '5px 11px', cursor: sugiriendo ? 'wait' : 'pointer' }}>{sugiriendo ? 'Generando…' : (f.copy ? 'Regenerar borrador' : 'Generar borrador')}</button>
+                </div>
+                <input value={detalle} onChange={e => setDetalle(e.target.value)} placeholder="Datos clave (opcional): fechas, links, a quién aplica, qué se pide…" style={{ ...INP, fontSize: 12 }} />
+              </div>}
+              {!readOnly && (window.INITIAL_TEMPLATES || []).length > 0 && <select value="" onChange={e => elegirTpl(e.target.value)}
                 style={{ ...INP, marginBottom: 6, fontSize: 12, color: C.subtle }}>
                 <option value="">↧ Insertar un template previo…</option>
-                {(window.INITIAL_TEMPLATES || []).map((t, i) => <option key={i} value={i}>[{t.categoria}] {t.titulo}</option>)}
+                {(window.INITIAL_TEMPLATES || []).map((t, i) => <option key={i} value={i}>[{t.categoria}] {t.titulo}{parseVersiones(t.texto).length > 1 ? ' (' + parseVersiones(t.texto).map(v => v.clave).join('/') + ')' : ''}</option>)}
               </select>}
+              {!readOnly && tpl && (() => { const pend = varsDe(verTextoDe(tpl)).filter(k => !valoresAuto(f)[k]); return (tpl.vers.length > 1 || pend.length > 0) && <div style={{ background: C.card2, border: `1px solid ${C.border}`, borderRadius: 10, padding: 10, display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
+                {tpl.vers.length > 1 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}><span style={{ fontSize: 10, fontWeight: 800, color: C.muted, textTransform: 'uppercase' }}>Versión</span>
+                  {tpl.vers.map(v => <button key={v.clave} type="button" onClick={() => cambiarVersion(v.clave)} style={{ padding: '3px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700, cursor: 'pointer', border: `1px solid ${tpl.ver === v.clave ? C.accent : C.border}`, background: tpl.ver === v.clave ? C.accent : 'transparent', color: tpl.ver === v.clave ? '#0D0D0D' : C.subtle }}>{VER_LABEL[v.clave] || v.clave}</button>)}</div>}
+                {pend.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                  {pend.map(k => <div key={k} style={{ flex: '1 1 140px' }}><label style={LBL}>{'{' + k + '}'}</label><input value={vv[k] || ''} onChange={e => setVv(p => ({ ...p, [k]: e.target.value }))} style={{ ...INP, fontSize: 12, padding: '6px 9px' }} /></div>)}
+                  <button type="button" onClick={() => aplicarTpl(verTextoDe(tpl), vv)} style={{ fontSize: 11, fontWeight: 800, color: '#0D0D0D', background: C.accent, border: 'none', borderRadius: 7, padding: '8px 12px', cursor: 'pointer' }}>Completar variables</button>
+                </div>}
+              </div>; })()}
               <textarea disabled={readOnly} value={f.copy} onChange={e => set('copy', e.target.value)} rows={5} style={{ ...INP, resize: 'vertical', lineHeight: 1.5 }} />
             </div>
             <div><label style={LBL}>Imagen (link)</label><input disabled={readOnly} value={f.imagen} onChange={e => set('imagen', e.target.value)} placeholder="https://..." style={INP} /></div>
@@ -535,6 +796,7 @@
 
             {isAdmin && <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
               <button onClick={guardar} disabled={saving} style={{ flex: 1, padding: 12, borderRadius: 10, border: 'none', background: saving ? '#555' : C.accent, color: '#0D0D0D', fontSize: 14, fontWeight: 800, cursor: saving ? 'wait' : 'pointer' }}>{saving ? 'Guardando...' : (replicarDe ? 'Crear comunicado' : 'Guardar')}</button>
+              {editing && f.fecha && onDuplicar && <button onClick={() => onDuplicar(f)} title="Crear una copia para el año siguiente, con la fecha ajustada" style={{ padding: '12px 14px', borderRadius: 10, border: `1px solid ${C.border}`, background: 'transparent', color: C.accent, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>⧉ Al {parseInt(f.fecha.slice(0, 4), 10) + 1}</button>}
               {editing && <button onClick={borrar} style={{ padding: '12px 16px', borderRadius: 10, border: `1px solid ${C.danger}66`, background: 'transparent', color: C.danger, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Eliminar</button>}
             </div>}
           </div>
@@ -570,7 +832,7 @@
     }
 
     // ── Calendario (con capa histórica + feriados) ────────────────────────────
-    function Calendario({ items, isAdmin, ferOv, onOpen, onReplicar, onEditFeriado, onNuevoFeriado, flash, children }) {
+    function Calendario({ items, isAdmin, ferOv, cfg, onOpen, onReplicar, onEditFeriado, onNuevoFeriado, onCrearSug, onBulk, onAjustes, flash, children }) {
       const hoy = new Date();
       const [year, setYear] = useState(hoy.getFullYear());
       const [month, setMonth] = useState(hoy.getMonth());
@@ -591,6 +853,11 @@
         return m;
       }, [histEf]);
       const ferAnio = useMemo(() => feriadosDelAnio(year, ferOv), [year, ferOv]);
+      const alertasDia = useMemo(() => {
+        const m = {};
+        alertasDe(items.filter(it => (it.fecha || '').slice(0, 4) === String(year)), cfg.ajustes).filter(a => a.tipo === 'dia').forEach(a => { (m[a.fecha] = m[a.fecha] || []).push(a); });
+        return m;
+      }, [items, year, cfg.ajustes]);
       const ferByDs = useMemo(() => {
         const m = {};
         ferAnio.filter(f => feriadoVisible(f, paisesSel)).forEach(f => { (m[f.fecha] = m[f.fecha] || []).push(f); });
@@ -644,7 +911,10 @@
               return (
                 <div key={ds} onClick={() => isAdmin && onOpen(null, ds)}
                   style={{ height: 126, background: fers.length ? 'rgba(239,159,39,.045)' : (finde ? '#121212' : C.card), border: `1px solid ${isToday ? C.accent : C.border}`, borderRadius: 8, padding: 6, cursor: isAdmin ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', gap: 3, overflow: 'hidden' }}>
-                  <div style={{ fontSize: 10, color: isToday ? C.accent : (fers.length ? '#EF9F27' : C.muted), fontWeight: 800 }}>{day.getDate()}</div>
+                  <div style={{ fontSize: 10, color: isToday ? C.accent : (fers.length ? '#EF9F27' : C.muted), fontWeight: 800, display: 'flex', justifyContent: 'space-between' }}>
+                    <span>{day.getDate()}</span>
+                    {alertasDia[ds] && <span title={alertasDia[ds].map(a => a.items.length + ' comunicados el mismo día para ' + a.paises.join('/')).join('\n')} style={{ color: '#EF9F27' }}>⚠</span>}
+                  </div>
                   {fers.slice(0, 2).map((fe, fi) => {
                     const fc = FER_TIPO_COLOR[fe.tipo] || '#EF9F27';
                     return (
@@ -707,6 +977,10 @@
               {isAdmin && <button onClick={() => onNuevoFeriado(year, year + '-' + String(month + 1).padStart(2, '0') + '-01')} style={{ marginTop: 10, fontSize: 11, fontWeight: 700, color: C.accent, background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 7, padding: '5px 10px', cursor: 'pointer' }}>➕ Agregar feriado</button>}
             </Acordeon>
 
+            <SugerenciasPanel items={items} year={year} month={month} ferOv={ferOv} cfg={cfg} isAdmin={isAdmin} onCrear={onCrearSug} />
+            <AlertasPanel items={items} year={year} month={month} ajustes={cfg.ajustes} isAdmin={isAdmin} onAjustes={onAjustes} onOpen={onOpen} />
+            <DuplicarPanel items={items} year={year} month={month} ferOv={ferOv} cfg={cfg} isAdmin={isAdmin} onBulk={onBulk} />
+
             {children}
 
             <Acordeon id="leyenda" titulo="🎨 Referencias y colores" defaultOpen={false}>
@@ -726,11 +1000,372 @@
                 <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
                   <b style={{ color: C.subtle }}>Otros:</b>
                   <span style={{ border: `1px dashed ${C.border}`, borderRadius: 4, padding: '1px 6px' }}>↻ histórico (click para replicar)</span>
+                  <span style={{ color: '#EF9F27' }}>⚠ más de un comunicado el mismo día para la misma audiencia</span>
                   {FER_TIPOS.map(t => <span key={t} style={{ color: FER_TIPO_COLOR[t], fontWeight: 700 }}>▏{t}</span>)}
                 </div>
               </div>
             </Acordeon>
           </div>
+        </div>
+      );
+    }
+
+    // ══ Paneles del calendario: alertas, sugerencias, duplicar ══
+    const BTN_S = { fontSize: 11, fontWeight: 700, color: C.accent, background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 7, padding: '5px 10px', cursor: 'pointer' };
+    const CHIP_P = p => ({ fontSize: 9, fontWeight: 800, color: PILAR_COLOR[p] || C.muted, border: `1px solid ${(PILAR_COLOR[p] || C.muted)}66`, borderRadius: 999, padding: '1px 7px', whiteSpace: 'nowrap' });
+
+    function AlertasPanel({ items, year, month, ajustes, isAdmin, onAjustes, onOpen }) {
+      const alertas = useMemo(() => alertasDe(items.filter(it => (it.fecha || '').slice(0, 4) === String(year)), ajustes), [items, year, ajustes]);
+      const mm = String(month + 1).padStart(2, '0');
+      const delMes = alertas.filter(a => a.items.some(it => it.fecha.slice(5, 7) === mm));
+      return (
+        <Acordeon id="alertas" titulo="⚠ Alertas de carga" badge={delMes.length || ''} defaultOpen={false}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {delMes.length === 0 && <div style={{ fontSize: 12, color: '#3DDC84' }}>✓ Sin choques ni sobrecarga en {MONTH_NAMES[month].toLowerCase()} {year}.</div>}
+            {delMes.map((a, i) => (
+              <div key={i} style={{ padding: '8px 10px', borderRadius: 8, background: C.card2, borderLeft: '3px solid #EF9F27', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ fontSize: 12, fontWeight: 700 }}>
+                  {a.tipo === 'dia'
+                    ? <span>{diaSemana(a.fecha).slice(0, 3)} {parseDS(a.fecha).getDate()} · <span style={{ color: '#EF9F27' }}>{a.items.length} comunicados el mismo día</span> para {a.paises.join('/')}</span>
+                    : <span>Semana del {fechaCorta(a.fecha)} · <span style={{ color: '#EF9F27' }}>{a.items.length} comunicados</span> para {a.paises.join('/')} (máximo recomendado {ajustes.maxSemana})</span>}
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {a.items.map(it => <button key={it.id} onClick={() => isAdmin && onOpen(it)} title={it.fecha} style={{ fontSize: 10, fontWeight: 700, color: canalColor(it.canal), background: canalColor(it.canal) + '1F', border: 'none', borderRadius: 5, padding: '3px 8px', cursor: isAdmin ? 'pointer' : 'default' }}>{a.tipo === 'semana' ? fechaCorta(it.fecha) + ' · ' : ''}{it.titulo || '(sin título)'}</button>)}
+                </div>
+              </div>
+            ))}
+            {isAdmin && <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', fontSize: 11, color: C.subtle, borderTop: `1px solid ${C.border}`, paddingTop: 10 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>Máximo por semana y país
+                <input type="number" min="1" max="20" value={ajustes.maxSemana} onChange={e => onAjustes({ ...ajustes, maxSemana: Math.max(1, Math.min(20, parseInt(e.target.value, 10) || 1)) })} style={{ ...INP, width: 64, padding: '5px 8px', fontSize: 12 }} />
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                <input type="checkbox" checked={!!ajustes.ignorarEfemerides} onChange={e => onAjustes({ ...ajustes, ignorarEfemerides: e.target.checked })} /> No contar efemérides
+              </label>
+            </div>}
+            <div style={{ fontSize: 10, color: C.muted }}>Un comunicado para "Global" o sin audiencia cuenta para todos los países.</div>
+          </div>
+        </Acordeon>
+      );
+    }
+
+    function SugerenciasPanel({ items, year, month, ferOv, cfg, isAdmin, onCrear }) {
+      const [ocultas, setOcultas] = useState(() => lsGet('nubiral_sug_ocultas', {}));
+      const [verOcultas, setVerOcultas] = useState(false);
+      const ocultar = id => { const n = { ...ocultas, [id]: 1 }; setOcultas(n); lsSet('nubiral_sug_ocultas', n); };
+      const mes = MONTH_NAMES[month], mm = String(month + 1).padStart(2, '0');
+      const personas = (cfg.personas && cfg.personas.lista) || [];
+      const sugs = useMemo(() => {
+        const out = [];
+        const delAnio = items.filter(it => (it.fecha || '').slice(0, 4) === String(year));
+        const delMes = delAnio.filter(it => it.fecha.slice(5, 7) === mm);
+        const hayEnMes = re => delMes.some(it => re.test(nrm(it.titulo)));
+        // 1) Feriados próximos sin aviso
+        const fers = feriadosDelAnio(year, ferOv).filter(f => f.tipo !== 'Informativo' && f.fecha.slice(5, 7) === mm);
+        const porFecha = {}; fers.forEach(f => { (porFecha[f.fecha] = porFecha[f.fecha] || []).push(f); });
+        Object.keys(porFecha).sort().forEach(ds => {
+          const L = porFecha[ds];
+          if (delAnio.some(it => /feriado|no laborable|dias libres|festividad/.test(nrm(it.titulo)) && it.fecha >= sumarDias(ds, -12) && it.fecha <= ds)) return;
+          const aud = Array.from(new Set([].concat(...L.map(f => asArr(f.paises)))));
+          const fecha = diaHabilAnterior(ds, aud.filter(p => p !== 'Global'), ferOv);
+          const tipoTxt = L.every(f => f.tipo === 'No laborable') ? 'día no laborable' : 'feriado';
+          out.push({ id: 'fer|' + ds, icono: '🏳', grupo: 'Feriados sin avisar', titulo: 'Avisar ' + tipoTxt + ': ' + L.map(f => f.nombre).join(' / '), detalle: diaSemana(ds) + ' ' + fechaCorta(ds) + ' · ' + aud.join('/') + ' · enviar el ' + diaSemana(fecha) + ' ' + fechaCorta(fecha), fecha,
+            prefill: { titulo: 'Feriado ' + L.map(f => f.nombre).join(' / ') + ' (' + aud.join('/') + ')', tipo: 'Info Útil', objetivo: 'Informar', canal: ['Slack'], audiencia: aud, responsable: 'HRBP', copy: copyFeriado(L) } });
+        });
+        // 2) Lo que se hizo el año pasado en este mes y todavía no está
+        const hist = historicoEfectivo(items, year).filter(h => h.md && h.md.slice(0, 2) === mm && !/^feriado/.test(nrm(h.titulo)));
+        hist.forEach(h => {
+          if (delAnio.some(it => nrm(it.titulo) === nrm(h.titulo) && it.fecha.slice(5, 7) === mm)) return;
+          const aj = ajustarFecha(mismoDiaOtroAnio(h.md, year), asArr(h.audiencia), ferOv, h.tipo);
+          out.push({ id: 'his|' + h.md + '|' + nrm(h.titulo), icono: '↻', grupo: 'Del año pasado', titulo: h.titulo, detalle: 'Se hizo el ' + fechaCorta(h.anio + '-' + h.md) + (h.anio ? ' de ' + h.anio : '') + (aj.motivo ? ' · ' + aj.motivo : ''), fecha: aj.fecha,
+            prefill: { titulo: h.titulo, tipo: h.tipo, objetivo: h.objetivo || '', canal: asArr(h.canal), audiencia: asArr(h.audiencia), responsable: h.responsable || '' } });
+        });
+        // Fechas libres del mes (hábiles, sin comunicados), con preferencia martes a jueves y separadas entre sí
+        const ocup = {}; delAnio.forEach(it => { ocup[it.fecha] = (ocup[it.fecha] || 0) + 1; });
+        const nDias = new Date(year, month + 1, 0).getDate(); const hoyDs = toDS(new Date());
+        let libres = []; for (let d = 1; d <= nDias; d++) { const ds = year + '-' + mm + '-' + String(d).padStart(2, '0'); if (!ocup[ds] && esHabil(ds, null, ferOv)) libres.push(ds); }
+        const futuros = libres.filter(ds => ds >= hoyDs); if (futuros.length) libres = futuros;
+        libres.sort((a, b) => { const pa = [2, 3, 4].indexOf(parseDS(a).getDay()) >= 0 ? 0 : 1, pb = [2, 3, 4].indexOf(parseDS(b).getDay()) >= 0 ? 0 : 1; return pa - pb || a.localeCompare(b); });
+        const usadas = [];
+        const tomarFecha = () => { const f = libres.find(ds => usadas.every(u => Math.abs(parseDS(ds) - parseDS(u)) >= 2 * 86400000)) || libres[0] || ''; if (f) usadas.push(f); return f; };
+        // 3) Pilares sin presencia este mes
+        const cuenta = {}; PILARES.forEach(p => { cuenta[p] = 0; }); delMes.forEach(it => { cuenta[pilarDe(it, cfg.pilares)]++; });
+        Object.keys(PILAR_IDEAS).forEach(p => {
+          if (cuenta[p] > 0) return;
+          const idea = PILAR_IDEAS[p]; const fecha = tomarFecha();
+          out.push({ id: 'pil|' + year + '-' + mm + '|' + p, icono: '◆', grupo: 'Pilares sin presencia', titulo: 'Sin comunicados de "' + p + '" en ' + mes.toLowerCase(), detalle: 'Idea: ' + idea.titulo + (fecha ? ' · fecha libre: ' + diaSemana(fecha) + ' ' + fechaCorta(fecha) : ''), fecha,
+            prefill: { titulo: idea.titulo, tipo: idea.tipo, objetivo: idea.objetivo, canal: [], audiencia: [], responsable: 'HRBP' } });
+        });
+        // 4) Pendientes del radar (sin fecha) → fecha libre
+        const yaTit = {}; delAnio.forEach(it => { yaTit[nrm(it.titulo)] = true; });
+        const pend = BACKLOG.filter(b => !yaTit[nrm(b.titulo)] && !/\?/.test(b.titulo));
+        for (let k = 0; k < Math.min(3, pend.length); k++) {
+          const b = pend[(month * 3 + k) % pend.length]; const fecha = tomarFecha();
+          if (out.some(s => s.id === 'rad|' + b.titulo)) continue;
+          out.push({ id: 'rad|' + b.titulo + '|' + year + mm, icono: '📌', grupo: 'Del radar', titulo: b.titulo, detalle: (b.tipo || '') + ' · ' + (b.nota || '') + (fecha ? ' · fecha libre: ' + diaSemana(fecha) + ' ' + fechaCorta(fecha) : ''), fecha,
+            prefill: { titulo: b.titulo, tipo: b.tipo, objetivo: b.objetivo || '', canal: asArr(b.canal), audiencia: asArr(b.audiencia), responsable: b.responsable || '' } });
+        }
+        // 5) Personas (PeopleForce): cumpleaños, aniversarios, bienvenidas
+        if (personas.length) {
+          const ev = eventosPersonas(personas, year, month);
+          const primero = (() => { for (let d = 1; d <= nDias; d++) { const ds = year + '-' + mm + '-' + String(d).padStart(2, '0'); if (esHabil(ds, null, ferOv)) return ds; } return year + '-' + mm + '-01'; })();
+          if (ev.cumples.length && !hayEnMes(/cumplea/)) out.push({ id: 'cum|' + year + mm, icono: '🎂', grupo: 'Personas', titulo: 'Cumpleaños de ' + mes.toLowerCase(), detalle: ev.cumples.length + ' persona(s)', fecha: primero,
+            prefill: { titulo: 'Cumpleaños de ' + mes, tipo: 'Efemérides', objetivo: 'Celebrar', canal: ['Slack'], audiencia: paisesDe(ev.cumples), responsable: 'HRBP', copy: copyCumples(ev.cumples, mes) } });
+          if (ev.anivs.length && !hayEnMes(/aniversari/)) out.push({ id: 'ani|' + year + mm, icono: '🎉', grupo: 'Personas', titulo: 'Aniversarios de ' + mes.toLowerCase(), detalle: ev.anivs.length + ' persona(s)', fecha: primero,
+            prefill: { titulo: 'Aniversarios de ' + mes, tipo: 'Eventos Internos', objetivo: 'Celebrar', canal: ['Slack'], audiencia: paisesDe(ev.anivs), responsable: 'HRBP', copy: copyAnivs(ev.anivs, mes) } });
+          if (ev.ingresos.length && !hayEnMes(/bienvenid|ingres/)) out.push({ id: 'ing|' + year + mm, icono: '👋', grupo: 'Personas', titulo: 'Bienvenidas de ' + mes.toLowerCase(), detalle: ev.ingresos.length + ' ingreso(s)', fecha: primero,
+            prefill: { titulo: 'Bienvenidas de ' + mes, tipo: 'Info Útil', objetivo: 'Cercanía Colaboradores', canal: ['Slack'], audiencia: paisesDe(ev.ingresos), responsable: 'HRBP', copy: copyIngresos(ev.ingresos, mes) } });
+        }
+        return out;
+      }, [items, year, month, ferOv, cfg.pilares, personas]);
+      const visibles = sugs.filter(s => verOcultas || !ocultas[s.id]);
+      const nOcultas = sugs.filter(s => ocultas[s.id]).length;
+      const grupos = []; visibles.forEach(s => { let g = grupos.find(x => x[0] === s.grupo); if (!g) { g = [s.grupo, []]; grupos.push(g); } g[1].push(s); });
+      return (
+        <Acordeon id="sugerencias" titulo={'💡 Qué comunicar en ' + mes.toLowerCase()} badge={sugs.filter(s => !ocultas[s.id]).length || ''} defaultOpen={true}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {visibles.length === 0 && <div style={{ fontSize: 12, color: '#3DDC84' }}>✓ No hay nada pendiente para {mes.toLowerCase()} {year}.</div>}
+            {grupos.map(([g, lista]) => (
+              <div key={g}>
+                <div style={{ fontSize: 10, fontWeight: 800, color: C.subtle, textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 6 }}>{g} <span style={{ color: C.muted }}>· {lista.length}</span></div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {lista.map(s => (
+                    <div key={s.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', borderRadius: 8, background: C.card2, opacity: ocultas[s.id] ? .5 : 1, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 15, width: 22, textAlign: 'center' }}>{s.icono}</span>
+                      <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700 }}>{s.titulo}</div>
+                        <div style={{ fontSize: 10.5, color: C.muted, marginTop: 2 }}>{s.detalle}</div>
+                      </div>
+                      {isAdmin && <button onClick={() => onCrear(s)} style={BTN_S}>Crear{s.fecha ? ' · ' + fechaCorta(s.fecha) : ''}</button>}
+                      {isAdmin && !ocultas[s.id] && <button onClick={() => ocultar(s.id)} title="No sugerir de nuevo" style={{ background: 'none', border: 'none', color: C.muted, cursor: 'pointer', fontSize: 13 }}>✕</button>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {nOcultas > 0 && <button onClick={() => setVerOcultas(v => !v)} style={{ ...BTN_S, alignSelf: 'flex-start', color: C.muted }}>{verOcultas ? 'Ocultar descartadas' : 'Ver ' + nOcultas + ' descartada(s)'}</button>}
+            {!personas.length && isAdmin && <div style={{ fontSize: 10.5, color: C.muted }}>Tip: importá el listado de PeopleForce en la pestaña <b>Personas</b> y acá van a aparecer cumpleaños, aniversarios y bienvenidas.</div>}
+          </div>
+        </Acordeon>
+      );
+    }
+
+    function DuplicarPanel({ items, year, month, ferOv, cfg, isAdmin, onBulk }) {
+      const mm = String(month + 1).padStart(2, '0');
+      const anios = useMemo(() => Array.from(new Set(items.map(it => (it.fecha || '').slice(0, 4)).filter(y => y && +y !== year))).sort(), [items, year]);
+      const [src, setSrc] = useState('');
+      const origen = src || String(year - 1);
+      const [todo, setTodo] = useState(false);
+      const [sel, setSel] = useState({});
+      const [fechas, setFechas] = useState({});
+      const [corriendo, setCorriendo] = useState(false);
+      const filas = useMemo(() => {
+        const delAnio = items.filter(it => (it.fecha || '').slice(0, 4) === String(year));
+        return items.filter(it => it.fecha && it.fecha.slice(0, 4) === origen && (todo || it.fecha.slice(5, 7) === mm))
+          .sort((a, b) => a.fecha.localeCompare(b.fecha))
+          .map(it => {
+            const aj = ajustarFecha(mismoDiaOtroAnio(it.fecha.slice(5), year), asArr(it.audiencia), ferOv, it.tipo);
+            const existe = delAnio.some(x => nrm(x.titulo) === nrm(it.titulo) && x.fecha.slice(5, 7) === aj.fecha.slice(5, 7));
+            return { it, aj, existe };
+          });
+      }, [items, origen, todo, year, month, ferOv]);
+      const marcado = f => sel[f.it.id] !== undefined ? sel[f.it.id] : !f.existe;
+      const fechaDe = f => fechas[f.it.id] || f.aj.fecha;
+      const elegidas = filas.filter(marcado);
+      const crear = () => {
+        const arr = elegidas.map(f => { const it = f.it; return { fecha: fechaDe(f), titulo: it.titulo, tipo: it.tipo, objetivo: it.objetivo || '', canal: asArr(it.canal), audiencia: asArr(it.audiencia), responsable: it.responsable || '', estado: 'Planificado', copy: it.copy || '', imagen: it.imagen || '', aprobador: '', aprobado: '', comentario_aprobador: '', link_publicado: '', __orig: it.id }; });
+        setCorriendo(true); onBulk(arr, () => { setCorriendo(false); setSel({}); setFechas({}); });
+      };
+      return (
+        <Acordeon id="duplicar" titulo={'⧉ Duplicar comunicados de otro año'} badge={filas.length || ''} defaultOpen={false}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: C.subtle }}>
+              <span>Copiar de</span>
+              <select value={origen} onChange={e => { setSrc(e.target.value); setSel({}); setFechas({}); }} style={{ ...INP, width: 100, padding: '5px 8px', fontSize: 12 }}>
+                {Array.from(new Set([String(year - 1)].concat(anios))).sort().map(a => <option key={a} value={a}>{a}</option>)}
+              </select>
+              <span>hacia {year}</span>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}><input type="checkbox" checked={todo} onChange={e => { setTodo(e.target.checked); setSel({}); setFechas({}); }} /> Todo el año (no solo {MONTH_NAMES[month].toLowerCase()})</label>
+            </div>
+            {filas.length === 0 && <div style={{ fontSize: 12, color: C.muted }}>No hay comunicados cargados en {origen}{todo ? '' : ' para ' + MONTH_NAMES[month].toLowerCase()}.</div>}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 360, overflowY: 'auto' }}>
+              {filas.map(f => (
+                <div key={f.it.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 10px', borderRadius: 8, background: C.card2, opacity: marcado(f) ? 1 : .55, flexWrap: 'wrap' }}>
+                  <input type="checkbox" disabled={!isAdmin} checked={marcado(f)} onChange={e => setSel(p => ({ ...p, [f.it.id]: e.target.checked }))} />
+                  <div style={{ flex: '1 1 230px', minWidth: 0 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.it.titulo}</div>
+                    <div style={{ fontSize: 10, color: C.muted, marginTop: 1 }}>{fechaCorta(f.it.fecha)} {f.it.fecha.slice(0, 4)}{f.aj.motivo ? ' · ' + f.aj.motivo : ''}{f.existe ? ' · ya existe en ' + year : ''}</div>
+                  </div>
+                  <input type="date" disabled={!isAdmin} value={fechaDe(f)} onChange={e => setFechas(p => ({ ...p, [f.it.id]: e.target.value }))} style={{ ...INP, width: 150, padding: '5px 8px', fontSize: 11 }} />
+                </div>
+              ))}
+            </div>
+            {isAdmin && filas.length > 0 && <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+              <button disabled={corriendo || !elegidas.length} onClick={crear} style={{ ...BTN_S, background: elegidas.length ? C.accent : 'transparent', color: elegidas.length ? '#0D0D0D' : C.muted, border: 'none', padding: '8px 14px', fontWeight: 800 }}>{corriendo ? 'Creando…' : 'Crear ' + elegidas.length + ' comunicado(s) en ' + year}</button>
+              <span style={{ fontSize: 10.5, color: C.muted }}>Quedan como "Planificado" y sin aprobación. Las fechas que caen fin de semana o feriado se mueven al próximo día hábil (las efemérides no).</span>
+            </div>}
+          </div>
+        </Acordeon>
+      );
+    }
+
+    // ══ Plan anual por pilares ══
+    function PlanView({ items, cfg, isAdmin, onPilar, onAjustes, onOpen }) {
+      const hoy = new Date();
+      const [year, setYear] = useState(hoy.getMonth() >= 10 ? hoy.getFullYear() + 1 : hoy.getFullYear());
+      const [q, setQ] = useState('');
+      const anios = useMemo(() => Array.from(new Set(items.map(it => +(it.fecha || '').slice(0, 4)).filter(Boolean).concat([hoy.getFullYear(), hoy.getFullYear() + 1, year]))).sort(), [items, year]);
+      const del = useMemo(() => items.filter(it => (it.fecha || '').slice(0, 4) === String(year)), [items, year]);
+      const aj = cfg.ajustes;
+      const mat = useMemo(() => { const m = {}; PILARES.forEach(p => { m[p] = Array(12).fill(0); }); del.forEach(it => { m[pilarDe(it, cfg.pilares)][parseInt(it.fecha.slice(5, 7), 10) - 1]++; }); return m; }, [del, cfg.pilares]);
+      const total = del.length;
+      const sumMeta = PILARES.reduce((s, p) => s + (+aj.meta[p] || 0), 0);
+      const filasT = PILARES.map(p => { const t = mat[p].reduce((a, b) => a + b, 0); return { p, t, pct: total ? Math.round(t * 100 / total) : 0, meta: +aj.meta[p] || 0 }; });
+      const desvios = filasT.filter(f => total >= 5 && Math.abs(f.pct - f.meta) >= 10);
+      const sinPilarMes = PILARES.filter(p => p !== 'Info corporativa').map(p => ({ p, meses: mat[p].map((n, i) => n === 0 ? MONTH_NAMES[i].slice(0, 3) : null).filter(Boolean) })).filter(x => x.meses.length > 0 && total > 0);
+      const lista = del.filter(it => !q || nrm(it.titulo + ' ' + it.tipo).indexOf(nrm(q)) >= 0).sort((a, b) => a.fecha.localeCompare(b.fecha));
+      const manuales = del.filter(it => cfg.pilares[it.id]).length;
+      const maxCel = Math.max(1, ...PILARES.map(p => Math.max(...mat[p])));
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 15, fontWeight: 900 }}>Plan anual por pilares</div>
+            <select value={year} onChange={e => setYear(+e.target.value)} style={{ ...INP, width: 100, padding: '6px 10px', fontSize: 13 }}>{anios.map(a => <option key={a} value={a}>{a}</option>)}</select>
+            <span style={{ fontSize: 11, color: C.muted }}>{total} comunicado(s) con fecha{manuales ? ' · ' + manuales + ' clasificado(s) a mano' : ''}</span>
+          </div>
+          {total === 0 && <div style={{ ...CARD, fontSize: 12, color: C.muted }}>Todavía no hay comunicados con fecha en {year}. Cuando los cargues (o los dupliques desde el calendario), acá vas a ver cómo se reparten por pilar y por mes.</div>}
+          <div style={{ ...CARD, overflowX: 'auto' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '150px repeat(12, minmax(34px, 1fr)) 120px', gap: 4, minWidth: 760, alignItems: 'center' }}>
+              <div />
+              {MONTH_NAMES.map(m => <div key={m} style={{ fontSize: 9, fontWeight: 800, color: C.muted, textAlign: 'center', textTransform: 'uppercase' }}>{m.slice(0, 3)}</div>)}
+              <div style={{ fontSize: 9, fontWeight: 800, color: C.muted, textAlign: 'center', textTransform: 'uppercase' }}>Real vs meta</div>
+              {filasT.map(f => (
+                <React.Fragment key={f.p}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 800 }}><span style={{ width: 9, height: 9, borderRadius: 3, background: PILAR_COLOR[f.p] }} />{f.p} <span style={{ color: C.muted, fontWeight: 600 }}>{f.t}</span></div>
+                  {mat[f.p].map((n, i) => (
+                    <div key={i} title={f.p + ' · ' + MONTH_NAMES[i] + ': ' + n} style={{ height: 30, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800,
+                      background: n ? PILAR_COLOR[f.p] + (n >= maxCel ? 'DD' : (n >= maxCel / 2 ? '99' : '55')) : 'transparent', color: n ? '#0D0D0D' : C.muted, border: n ? 'none' : `1px dashed ${f.p !== 'Info corporativa' && total ? '#EF9F2766' : C.border}` }}>{n || '·'}</div>
+                  ))}
+                  <div title={'Real ' + f.pct + '% · meta ' + f.meta + '%'} style={{ position: 'relative', height: 14, background: C.card2, borderRadius: 7 }}>
+                    <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: Math.min(100, f.pct) + '%', background: PILAR_COLOR[f.p], borderRadius: 7, opacity: .85 }} />
+                    <div style={{ position: 'absolute', left: Math.min(100, f.meta) + '%', top: -2, bottom: -2, width: 2, background: C.text }} />
+                    <span style={{ position: 'absolute', right: 5, top: 0, fontSize: 9, fontWeight: 800, color: C.text, lineHeight: '14px', textShadow: '0 0 3px #000' }}>{f.pct}%</span>
+                  </div>
+                </React.Fragment>
+              ))}
+            </div>
+            <div style={{ fontSize: 10, color: C.muted, marginTop: 10 }}>La línea blanca marca la meta de cada pilar. Los casilleros punteados en naranja son meses sin ese pilar.</div>
+          </div>
+          {(desvios.length > 0 || sinPilarMes.length > 0) && <div style={{ ...CARD, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: '#EF9F27' }}>Balance del calendario</div>
+            {desvios.map(f => <div key={f.p} style={{ fontSize: 12, color: C.subtle }}>• <b style={{ color: PILAR_COLOR[f.p] }}>{f.p}</b> está {Math.abs(f.pct - f.meta)} puntos {f.pct > f.meta ? 'por encima' : 'por debajo'} de la meta ({f.pct}% vs {f.meta}%).</div>)}
+            {sinPilarMes.map(x => <div key={x.p} style={{ fontSize: 12, color: C.subtle }}>• <b style={{ color: PILAR_COLOR[x.p] }}>{x.p}</b> no tiene comunicados en {x.meses.length > 6 ? x.meses.length + ' de 12 meses' : x.meses.join(', ')}.</div>)}
+          </div>}
+          <Acordeon id="plan-metas" titulo="🎯 Metas por pilar" badge={sumMeta === 100 ? '' : 'suma ' + sumMeta + '%'} defaultOpen={false}>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+              {PILARES.map(p => <label key={p} style={{ fontSize: 11, color: C.subtle, display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ color: PILAR_COLOR[p], fontWeight: 800 }}>{p}</span>
+                <input type="number" min="0" max="100" disabled={!isAdmin} value={aj.meta[p]} onChange={e => onAjustes({ ...aj, meta: { ...aj.meta, [p]: Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0)) } })} style={{ ...INP, width: 64, padding: '5px 8px', fontSize: 12 }} />%</label>)}
+            </div>
+            {sumMeta !== 100 && <div style={{ fontSize: 11, color: '#EF9F27', marginTop: 8 }}>Las metas suman {sumMeta}%. Conviene que den 100%.</div>}
+          </Acordeon>
+          <Acordeon id="plan-clasif" titulo="🏷 Revisar clasificación de cada comunicado" badge={del.length || ''} defaultOpen={false}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ fontSize: 11, color: C.muted }}>El pilar se asigna solo según el título y el tipo. Si alguno quedó mal, corregilo acá y se guarda como "a mano".</div>
+              <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar…" style={{ ...INP, maxWidth: 260, fontSize: 12 }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 420, overflowY: 'auto' }}>
+                {lista.map(it => {
+                  const auto = pilarAuto(it), man = cfg.pilares[it.id] || '';
+                  return (
+                    <div key={it.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 10px', borderRadius: 8, background: C.card2, flexWrap: 'wrap' }}>
+                      <div style={{ width: 56, fontSize: 10.5, fontWeight: 700, color: C.muted }}>{fechaCorta(it.fecha)}</div>
+                      <div onClick={() => isAdmin && onOpen(it)} style={{ flex: '1 1 200px', minWidth: 0, fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: isAdmin ? 'pointer' : 'default' }}>{it.titulo}</div>
+                      <select disabled={!isAdmin} value={man} onChange={e => onPilar(it.id, e.target.value)} style={{ ...INP, width: 200, padding: '5px 8px', fontSize: 11, color: man ? PILAR_COLOR[man] : C.subtle }}>
+                        <option value="">Automático · {auto}</option>
+                        {PILARES.map(p => <option key={p} value={p}>{p}</option>)}
+                      </select>
+                    </div>
+                  );
+                })}
+                {lista.length === 0 && <div style={{ fontSize: 12, color: C.muted }}>Sin resultados.</div>}
+              </div>
+            </div>
+          </Acordeon>
+        </div>
+      );
+    }
+
+    // ══ Personas (importadas de PeopleForce) ══
+    function PersonasView({ personas, onGuardar, onCrear, ferOv, flash }) {
+      const hoy = new Date();
+      const lista = (personas && personas.lista) || [];
+      const [texto, setTexto] = useState('');
+      const [prev, setPrev] = useState(null);
+      const [year, setYear] = useState(hoy.getFullYear());
+      const [month, setMonth] = useState(hoy.getMonth());
+      const analizar = t => setPrev(personasDeCSV(parseCSV(t)));
+      const leer = e => {
+        const file = e.target.files && e.target.files[0]; if (!file) return;
+        const r = new FileReader();
+        r.onload = () => { let t = String(r.result || ''); if (t.indexOf('�') >= 0) { const r2 = new FileReader(); r2.onload = () => { setTexto(String(r2.result || '')); analizar(String(r2.result || '')); }; r2.readAsText(file, 'windows-1252'); } else { setTexto(t); analizar(t); } };
+        r.readAsText(file);
+        e.target.value = '';
+      };
+      const confirmar = () => { if (!prev || !prev.personas.length) return; onGuardar({ lista: prev.personas, actualizado: new Date().toISOString() }); setPrev(null); setTexto(''); flash('Se cargaron ' + prev.personas.length + ' personas.'); };
+      const ev = useMemo(() => eventosPersonas(lista, year, month), [lista, year, month]);
+      const mes = MONTH_NAMES[month];
+      const primero = () => { const n = new Date(year, month + 1, 0).getDate(); for (let d = 1; d <= n; d++) { const ds = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); if (esHabil(ds, null, ferOv)) return ds; } return ''; };
+      const mover = d => { let m = month + d, y = year; if (m < 0) { m = 11; y--; } else if (m > 11) { m = 0; y++; } setMonth(m); setYear(y); };
+      const crear = (kind) => {
+        const mk = { cum: { l: ev.cumples, t: 'Cumpleaños de ' + mes, tipo: 'Efemérides', obj: 'Celebrar', copy: copyCumples(ev.cumples, mes) }, ani: { l: ev.anivs, t: 'Aniversarios de ' + mes, tipo: 'Eventos Internos', obj: 'Celebrar', copy: copyAnivs(ev.anivs, mes) }, ing: { l: ev.ingresos, t: 'Bienvenidas de ' + mes, tipo: 'Info Útil', obj: 'Cercanía Colaboradores', copy: copyIngresos(ev.ingresos, mes) } }[kind];
+        onCrear({ titulo: mk.t, tipo: mk.tipo, objetivo: mk.obj, canal: ['Slack'], audiencia: paisesDe(mk.l), responsable: 'HRBP', copy: mk.copy }, primero());
+      };
+      const porPais = {}; lista.forEach(p => { const k = p.p || 'Sin país'; porPais[k] = (porPais[k] || 0) + 1; });
+      const Col = ({ titulo, icono, kind, arr, fmt }) => (
+        <div style={{ ...CARD, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ fontSize: 16 }}>{icono}</span><b style={{ fontSize: 12 }}>{titulo}</b><span style={{ fontSize: 10, color: C.muted }}>{arr.length}</span>
+            {arr.length > 0 && <button onClick={() => crear(kind)} style={{ ...BTN_S, marginLeft: 'auto' }}>Crear comunicado</button>}</div>
+          {arr.length === 0 && <div style={{ fontSize: 11, color: C.muted }}>Nadie en {mes.toLowerCase()}.</div>}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 260, overflowY: 'auto' }}>{arr.map((e, i) => <div key={i} style={{ fontSize: 11.5, color: C.subtle }}>{fmt(e)}</div>)}</div>
+        </div>
+      );
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ fontSize: 15, fontWeight: 900 }}>Personas · cumpleaños, aniversarios e ingresos</div>
+          <div style={{ ...CARD, display: 'flex', flexDirection: 'column', gap: 10, borderLeft: `3px solid ${C.accent}` }}>
+            <div style={{ fontSize: 12, fontWeight: 800 }}>1 · Importar desde PeopleForce</div>
+            <div style={{ fontSize: 11.5, color: C.subtle, lineHeight: 1.6 }}>En PeopleForce exportá el listado de empleados a CSV (Employees → Export) con nombre, país, fecha de nacimiento y fecha de ingreso, y subilo acá. Se guarda solo lo necesario: nombre, país, <b>día y mes</b> de cumpleaños y fecha de ingreso. Las personas dadas de baja se excluyen.</div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+              <label style={{ ...BTN_S, display: 'inline-block' }}>📂 Elegir archivo CSV<input type="file" accept=".csv,text/csv,text/plain" onChange={leer} style={{ display: 'none' }} /></label>
+              <span style={{ fontSize: 10.5, color: C.muted }}>o pegá el contenido:</span>
+            </div>
+            <textarea value={texto} onChange={e => { setTexto(e.target.value); setPrev(e.target.value.trim() ? personasDeCSV(parseCSV(e.target.value)) : null); }} rows={4} placeholder={'Nombre,Apellido,País,Fecha de nacimiento,Fecha de ingreso\nAna,Pérez,Argentina,14/03/1990,02/05/2021'} style={{ ...INP, fontFamily: 'monospace', fontSize: 11, resize: 'vertical' }} />
+            {prev && prev.error && <div style={{ fontSize: 12, color: C.danger }}>{prev.error}</div>}
+            {prev && !prev.error && <div style={{ fontSize: 12, color: '#3DDC84', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+              ✓ Leí {prev.personas.length} persona(s){prev.excluidas ? ' (' + prev.excluidas + ' dadas de baja, excluidas)' : ''}. Las fechas se interpretan como día/mes/año.
+              <button onClick={confirmar} style={{ ...BTN_S, background: C.accent, color: '#0D0D0D', border: 'none', fontWeight: 800 }}>Guardar {prev.personas.length} personas</button>
+            </div>}
+          </div>
+          <div style={{ ...CARD, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ fontSize: 12, fontWeight: 800 }}>2 · Datos cargados</div>
+            {lista.length === 0
+              ? <div style={{ fontSize: 12, color: C.muted }}>Todavía no hay personas cargadas.</div>
+              : <div style={{ fontSize: 12, color: C.subtle, display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span><b>{lista.length}</b> personas · {Object.keys(porPais).map(k => k + ' ' + porPais[k]).join(' · ')}</span>
+                  {personas.actualizado && <span style={{ color: C.muted }}>actualizado {personas.actualizado.slice(0, 10)}</span>}
+                  <button onClick={() => { if (confirm('¿Borrar todos los datos de personas cargados?')) { onGuardar({ lista: [], actualizado: '' }); flash('Datos de personas borrados.'); } }} style={{ ...BTN_S, color: C.danger, borderColor: C.danger + '66' }}>Borrar datos</button>
+                </div>}
+          </div>
+          {lista.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+              <div style={{ fontSize: 12, fontWeight: 800 }}>3 · Qué se celebra en</div>
+              <button onClick={() => mover(-1)} style={{ ...BTN_S, color: C.text }}>‹</button><b style={{ minWidth: 120, textAlign: 'center', fontSize: 13 }}>{mes} {year}</b><button onClick={() => mover(1)} style={{ ...BTN_S, color: C.text }}>›</button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+              <Col titulo="Cumpleaños" icono="🎂" kind="cum" arr={ev.cumples} fmt={e => e.dia + ' · ' + e.n + (e.p ? ' (' + e.p + ')' : '')} />
+              <Col titulo="Aniversarios" icono="🎉" kind="ani" arr={ev.anivs} fmt={e => e.dia + ' · ' + e.n + ' — ' + e.anios + (e.anios === 1 ? ' año' : ' años')} />
+              <Col titulo="Ingresos (bienvenidas)" icono="👋" kind="ing" arr={ev.ingresos} fmt={e => e.dia + ' · ' + e.n + (e.p ? ' (' + e.p + ')' : '')} />
+            </div>
+          </div>}
+          <div style={{ fontSize: 10.5, color: C.muted, lineHeight: 1.6 }}>Estos datos solo los ven las personas admin. Para que se actualicen solos, sin subir el CSV cada tanto, se puede conectar la API de PeopleForce con una clave de acceso (queda como siguiente paso).</div>
         </div>
       );
     }
@@ -887,6 +1522,8 @@
       const [titulo, setTitulo] = useState(initial ? (initial.titulo || '') : '');
       const [texto, setTexto] = useState(initial ? (initial.texto || '') : '');
       const [saving, setSaving] = useState(false);
+      const taRef = useRef(null);
+      const insertar = s => { const el = taRef.current; const a = el ? el.selectionStart : texto.length, b = el ? el.selectionEnd : texto.length; setTexto(texto.slice(0, a) + s + texto.slice(b)); setTimeout(() => { if (el) { el.focus(); el.selectionStart = el.selectionEnd = a + s.length; } }, 0); };
       const guardar = () => {
         const catFinal = (modoNueva ? nuevaCat : categoria).trim();
         if (!catFinal) { alert('Poné una categoría.'); return; }
@@ -911,7 +1548,18 @@
               </div>}
             </div>
             <div><label style={LBL}>Título</label><input value={titulo} onChange={e => setTitulo(e.target.value)} placeholder="Nombre / asunto del template" style={INP} /></div>
-            <div><label style={LBL}>Texto</label><textarea value={texto} onChange={e => setTexto(e.target.value)} rows={9} placeholder="Pegá acá el copy del comunicado…" style={{ ...INP, resize: 'vertical', lineHeight: 1.5 }} /></div>
+            <div><label style={LBL}>Texto</label>
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 6, alignItems: 'center' }}>
+                <span style={{ fontSize: 10, color: C.muted }}>Variables:</span>
+                {VARS_AYUDA.map(v => <button type="button" key={v} onClick={() => insertar('{' + v + '}')} style={{ fontSize: 10, fontWeight: 700, color: C.accent, background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 6, padding: '2px 7px', cursor: 'pointer' }}>{'{' + v + '}'}</button>)}
+              </div>
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 6, alignItems: 'center' }}>
+                <span style={{ fontSize: 10, color: C.muted }}>Agregar versión:</span>
+                {['EN', 'ARG', 'COL', 'MX', 'CH', 'URU'].map(v => <button type="button" key={v} onClick={() => insertar('\n@@ ' + v + '\n')} style={{ fontSize: 10, fontWeight: 700, color: C.subtle, background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 6, padding: '2px 7px', cursor: 'pointer' }}>+ {v}</button>)}
+              </div>
+              <textarea ref={taRef} value={texto} onChange={e => setTexto(e.target.value)} rows={9} placeholder="Pegá acá el copy del comunicado…" style={{ ...INP, resize: 'vertical', lineHeight: 1.5 }} />
+              <div style={{ fontSize: 10, color: C.muted, marginTop: 5, lineHeight: 1.5 }}>Las variables entre llaves ({'{nombre}'}, {'{fecha_larga}'}…) se completan al usar el template en un comunicado. Para escribir otra versión (otro idioma o país), poné una línea con <b>@@ EN</b> y debajo el texto de esa versión.</div>
+            </div>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button onClick={onCancel} style={{ padding: '9px 16px', borderRadius: 8, border: `1px solid ${C.border}`, background: 'transparent', color: C.subtle, fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>Cancelar</button>
               <button disabled={saving} onClick={guardar} style={{ padding: '9px 18px', borderRadius: 8, border: 'none', background: C.accent, color: '#0D0D0D', fontWeight: 800, fontSize: 12, cursor: saving ? 'wait' : 'pointer' }}>{saving ? 'Guardando…' : 'Guardar'}</button>
@@ -927,7 +1575,7 @@
       return (
         <div style={{ ...CARD, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
-            <div style={{ fontSize: 13, fontWeight: 800, color: C.text, lineHeight: 1.3 }}>{t.titulo}</div>
+            <div style={{ fontSize: 13, fontWeight: 800, color: C.text, lineHeight: 1.3 }}>{t.titulo}{parseVersiones(t.texto).length > 1 && <span style={{ marginLeft: 8, fontSize: 9, fontWeight: 800, color: C.accent, border: `1px solid ${C.accent}66`, borderRadius: 999, padding: '1px 7px' }}>{parseVersiones(t.texto).map(v => v.clave).join(' · ')}</span>}{varsDe(t.texto).length > 0 && <span title={varsDe(t.texto).map(v => '{' + v + '}').join(' ')} style={{ marginLeft: 6, fontSize: 9, fontWeight: 800, color: C.muted }}>{'{ } ' + varsDe(t.texto).length}</span>}</div>
             <button onClick={copiar} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: C.accent, background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 7, padding: '4px 10px', cursor: 'pointer' }}>Copiar</button>
           </div>
           <div style={{ fontSize: 12.5, color: C.subtle, whiteSpace: 'pre-wrap', lineHeight: 1.6, maxHeight: open ? 'none' : 150, overflow: 'hidden', position: 'relative' }}>
@@ -1064,7 +1712,7 @@
     }
 
     // ── Vista de lista + búsqueda + filtros + exportar ────────────────────────
-    function ListaView({ items, isAdmin, onOpen }) {
+    function ListaView({ items, isAdmin, onOpen, pilares }) {
       const [q, setQ] = useState('');
       const [fanio, setFanio] = useState('');
       const aniosLista = useMemo(() => Array.from(new Set(items.map(it => (it.fecha || '').slice(0, 4)).filter(Boolean))).sort(), [items]);
@@ -1114,6 +1762,7 @@
                     <div style={{ fontSize: 13, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.titulo || '(sin título)'}</div>
                     <div style={{ fontSize: 10, color: C.muted, marginTop: 2 }}>{[it.tipo, it.objetivo, asArr(it.audiencia).join('/')].filter(Boolean).join(' · ')}</div>
                   </div>
+                  <span style={CHIP_P(pilarDe(it, pilares))} title="Pilar">{pilarDe(it, pilares)}</span>
                   <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: cc, background: cc + '22', borderRadius: 6, padding: '3px 8px' }}>{canalLabel(it.canal)}</span>
                   <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: ESTADO_COLOR[it.estado] || C.muted }}>{it.estado}</span>
                 </div>
@@ -1244,14 +1893,41 @@
       const [templates, _setTemplates] = useState(window.__TPLS && window.__TPLS.length ? window.__TPLS : (window.INITIAL_TEMPLATES || []));
       const setTemplates = (updater) => _setTemplates(prev => { const next = typeof updater === 'function' ? updater(prev) : updater; window.INITIAL_TEMPLATES = next; return next; });
       const templatesPersisted = !!(window.__TPLS && window.__TPLS.length);
+      if (templatesPersisted) window.INITIAL_TEMPLATES = templates;
       useEffect(() => {
         if (!templatesPersisted && user.isAdmin && (window.INITIAL_TEMPLATES || []).length) {
           google.script.run.withSuccessHandler(r => { if (r && r.success && r.templates && r.templates.length) setTemplates(r.templates); }).withFailureHandler(() => {}).seedTemplates(window.INITIAL_TEMPLATES);
         }
       }, []);
-      const [view, setView] = useState(() => { const v = lsGet('nubiral_view', 'calendar'); return ['calendar', 'lista', 'feriados', 'metrics', 'templates', 'aprobar'].indexOf(v) >= 0 ? v : 'calendar'; });
+      const [view, setView] = useState(() => { const v = lsGet('nubiral_view', 'calendar'); return ['calendar', 'lista', 'plan', 'feriados', 'metrics', 'templates', 'aprobar'].concat(user.isAdmin ? ['personas'] : []).indexOf(v) >= 0 ? v : 'calendar'; });
       const cambiarVista = v => { setView(v); lsSet('nubiral_view', v); };
       const [modal, setModal] = useState(undefined);
+      const [modalKey, setModalKey] = useState(0);
+      const openModal = m => { setModalKey(k => k + 1); setModal(m); };
+      // Ajustes (pilares por comunicado, límites de carga, personas): navegador + base si está activada
+      const [cfg, setCfg] = useState(() => ({
+        pilares: lsGet(CFG_LS + 'pilares', {}),
+        ajustes: normAjustes(lsGet(CFG_LS + 'ajustes', null)),
+        personas: user.isAdmin ? lsGet(CFG_LS + 'personas', { lista: [], actualizado: '' }) : { lista: [], actualizado: '' },
+      }));
+      const cfgRef = useRef(cfg);
+      const avisoCfg = useRef(false);
+      const guardarCfg = (key, valor, avisar) => {
+        cfgRef.current = { ...cfgRef.current, [key]: valor };
+        setCfg(p => ({ ...p, [key]: valor })); lsSet(CFG_LS + key, valor);
+        if (user.isAdmin) google.script.run.withSuccessHandler(r => {
+          if ((!r || !r.success) && (avisar || !avisoCfg.current)) { avisoCfg.current = true; flash('Guardado en este navegador. Falta activar la sincronización de ajustes en Apps Script.'); }
+        }).withFailureHandler(() => {}).saveConfig(key, JSON.stringify(valor));
+      };
+      useEffect(() => {
+        ['pilares', 'ajustes'].concat(user.isAdmin ? ['personas'] : []).forEach(key => {
+          google.script.run.withSuccessHandler(r => {
+            if (!r || !r.success || !r.data) return;
+            try { const d = typeof r.data === 'string' ? JSON.parse(r.data) : r.data; const v = key === 'ajustes' ? normAjustes(d) : d; cfgRef.current = { ...cfgRef.current, [key]: v }; setCfg(p => ({ ...p, [key]: v })); lsSet(CFG_LS + key, v); } catch (e) {}
+          }).withFailureHandler(() => {}).getConfig(key);
+        });
+      }, []);
+      const setPilar = (id, pilar) => { const n = { ...cfgRef.current.pilares }; if (pilar) n[id] = pilar; else delete n[id]; guardarCfg('pilares', n); };
       // Feriados editables: base en este archivo + cambios guardados (navegador y, si está activada, la base)
       const [feriadoOv, setFeriadoOv] = useState(() => lsGet(FER_LS, {}));
       const [ferSync, setFerSync] = useState('local'); // 'local' = solo este navegador | 'ok' = sincronizado
@@ -1308,9 +1984,31 @@
       const [refreshing, setRefreshing] = useState(false);
       const flash = msg => { setToast(msg); setTimeout(() => setToast(''), 3500); };
 
-      const onOpen = (item, fecha) => setModal({ item, fecha });
-      const onReplicar = (hist, fecha) => setModal({ replicarDe: hist, fecha });
-      const onSaved = it => setItems(p => p.some(x => x.id === it.id) ? p.map(x => x.id === it.id ? it : x) : [it, ...p]);
+      const onOpen = (item, fecha) => openModal({ item, fecha });
+      const onReplicar = (hist, fecha) => openModal({ replicarDe: hist, fecha });
+      const onSaved = (it, pilar) => {
+        setItems(p => p.some(x => x.id === it.id) ? p.map(x => x.id === it.id ? it : x) : [it, ...p]);
+        if (pilar !== undefined && it.id && (cfgRef.current.pilares[it.id] || '') !== pilar) setPilar(it.id, pilar);
+      };
+      const onCrearSug = s => openModal({ replicarDe: { ...s.prefill, __banner: '💡 Sugerencia: ' + s.titulo + '. Revisá el borrador, ajustá la fecha y guardá.' }, fecha: s.fecha });
+      const onCrearPersonas = (prefill, fecha) => openModal({ replicarDe: { ...prefill, __banner: '👥 Armado con los datos de personas. Revisá el texto y guardá.' }, fecha });
+      const onDuplicar = it => {
+        const y = parseInt(it.fecha.slice(0, 4), 10) + 1;
+        const aj = ajustarFecha(mismoDiaOtroAnio(it.fecha.slice(5), y), asArr(it.audiencia), feriadoOv, it.tipo);
+        openModal({ replicarDe: { ...it, __banner: '⧉ Copia de "' + it.titulo + '" para ' + y + (aj.motivo ? ' · ' + aj.motivo : '') + '. Revisá la fecha y el copy, y guardá.' }, fecha: aj.fecha });
+      };
+      const bulkCreate = (arr, done) => {
+        let ok = 0, fail = 0;
+        const next = i => {
+          if (i >= arr.length) { done(); flash(ok + ' comunicado(s) creados' + (fail ? ' · ' + fail + ' con error' : '') + '.'); return; }
+          const orig = arr[i].__orig; const payload = { ...arr[i] }; delete payload.__orig;
+          google.script.run.withSuccessHandler(r => {
+            if (r && r.success) { ok++; setItems(p => [{ ...payload, id: r.id }, ...p]); const pil = cfgRef.current.pilares[orig]; if (pil) setPilar(r.id, pil); } else fail++;
+            next(i + 1);
+          }).withFailureHandler(() => { fail++; next(i + 1); }).addItem(payload);
+        };
+        next(0);
+      };
       const onDeleted = id => setItems(p => p.filter(x => x.id !== id));
       const refrescar = () => {
         setRefreshing(true);
@@ -1320,7 +2018,7 @@
           .finally(() => setRefreshing(false));
       };
 
-      const tabs = [['calendar', 'Calendario'], ['lista', 'Lista'], ['feriados', 'Feriados'], ['metrics', 'Métricas'], ['templates', 'Templates'], ['aprobar', 'Mis aprobaciones']];
+      const tabs = [['calendar', 'Calendario'], ['lista', 'Lista'], ['plan', 'Plan anual'], ['feriados', 'Feriados'], ['metrics', 'Métricas'], ['templates', 'Templates']].concat(user.isAdmin ? [['personas', 'Personas']] : []).concat([['aprobar', 'Mis aprobaciones']]);
 
       return (
         <div style={{ maxWidth: 1100, margin: '0 auto', padding: '20px 16px', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -1342,16 +2040,18 @@
             Entraste como <b>{user.email || '(sin mail)'}</b> en <b>modo lectura</b>. Si tu mail está en la lista de admins y aún así ves esto, en Apps Script falta <b>redeployar una versión nueva</b>. Si el mail no es el correcto, tocá <b>Salir</b> y volvé a entrar con tu mail de admin.
           </div>}
 
-          {view === 'calendar' && <Calendario items={items} isAdmin={user.isAdmin} ferOv={feriadoOv} onOpen={onOpen} onReplicar={onReplicar} onEditFeriado={onEditFeriado} onNuevoFeriado={onNuevoFeriado} flash={flash}>
+          {view === 'calendar' && <Calendario items={items} isAdmin={user.isAdmin} ferOv={feriadoOv} cfg={cfg} onOpen={onOpen} onReplicar={onReplicar} onEditFeriado={onEditFeriado} onNuevoFeriado={onNuevoFeriado} onCrearSug={onCrearSug} onBulk={bulkCreate} onAjustes={a => guardarCfg('ajustes', a)} flash={flash}>
             <RadarPanel items={items} isAdmin={user.isAdmin} onOpen={onOpen} onCargar={onReplicar} />
           </Calendario>}
-          {view === 'lista' && <ListaView items={items} isAdmin={user.isAdmin} onOpen={onOpen} />}
+          {view === 'lista' && <ListaView items={items} isAdmin={user.isAdmin} onOpen={onOpen} pilares={cfg.pilares} />}
+          {view === 'plan' && <PlanView items={items} cfg={cfg} isAdmin={user.isAdmin} onPilar={setPilar} onAjustes={a => guardarCfg('ajustes', a)} onOpen={onOpen} />}
+          {view === 'personas' && user.isAdmin && <PersonasView personas={cfg.personas} onGuardar={v => guardarCfg('personas', v, true)} onCrear={onCrearPersonas} ferOv={feriadoOv} flash={flash} />}
           {view === 'feriados' && <FeriadosView ferOv={feriadoOv} isAdmin={user.isAdmin} sync={ferSync} onEditar={onEditFeriado} onNuevo={onNuevoFeriado} onRestaurarAnio={restaurarAnio} onRestaurarFeriado={restaurarFeriado} onSincronizar={sincronizarAhora} />}
           {view === 'metrics' && <Metricas items={items} />}
           {view === 'templates' && <Biblioteca templates={templates} setTemplates={setTemplates} isAdmin={user.isAdmin} flash={flash} />}
           {view === 'aprobar' && <MisAprobaciones email={user.email} flash={flash} />}
 
-          {modal !== undefined && <ItemModal item={modal.item} prefillDate={modal.fecha} replicarDe={modal.replicarDe} isAdmin={user.isAdmin} ferOv={feriadoOv}
+          {modal !== undefined && <ItemModal key={modalKey} item={modal.item} prefillDate={modal.fecha} replicarDe={modal.replicarDe} isAdmin={user.isAdmin} ferOv={feriadoOv} items={items} cfg={cfg} onDuplicar={onDuplicar}
             onClose={() => setModal(undefined)} onSaved={onSaved} onDeleted={onDeleted} flash={flash} />}
 
           {ferModal !== undefined && <FeriadoModal key={(ferModal.f && ferModal.f.id) || 'nuevo'} f={ferModal.f} year={ferModal.year} fechaInicial={ferModal.fecha} flash={flash} onClose={() => setFerModal(undefined)}
