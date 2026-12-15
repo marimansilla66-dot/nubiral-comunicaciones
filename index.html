@@ -27,7 +27,126 @@
     window.API_URL = 'https://script.google.com/macros/s/AKfycbwODtzvBROJ9kPm0p27j6YgnIPJ102MeDhUTrPUd4hLOhoxPL3UuJB2jW_4uzt7D2wi/exec';
 
     // Config estática (feriados, templates, backlog, histórico, taxonomías) — se edita acá.
-    window.INITIAL_FERIADOS = [{"md": "01-01", "nombre": "Año Nuevo Feriado Global", "paises": ["Global"]}, {"md": "01-12", "nombre": "Día de Reyes (COL)", "paises": ["COL"]}, {"md": "02-02", "nombre": "Día de la Constitución (MX)", "paises": ["MX"]}, {"md": "03-16", "nombre": "Natalicio de Benito Juárez (MEX)", "paises": ["MX"]}, {"md": "03-23", "nombre": "Día de San José (puente festivo trasladado al lunes COL", "paises": ["COL"]}, {"md": "04-02", "nombre": "Malvinas (ARG)", "paises": ["ARG"]}, {"md": "04-19", "nombre": "Desembarco de los 33 Orientales uru", "paises": ["URU"]}, {"md": "05-01", "nombre": "Día del trabajador FERIADO GLOBAL", "paises": ["Global"]}, {"md": "05-18", "nombre": "Ascensión del Señor COL", "paises": ["COL"]}, {"md": "05-21", "nombre": "Glorias Navales (CH)", "paises": ["CH"]}, {"md": "05-25", "nombre": "Revolución de Mayo ARG", "paises": ["ARG"]}, {"md": "06-08", "nombre": "Corpus Christi (COL)", "paises": ["COL", "CH"]}, {"md": "06-15", "nombre": "Paso a la Inmortalidad del Gral Güemes (ARG)", "paises": ["ARG"]}, {"md": "06-18", "nombre": "Natalicio del Gral. Artigas (UR)", "paises": ["URU"]}, {"md": "06-20", "nombre": "Paso a la Inmortalidad del Gral. Manuel Belgrano (ARG)", "paises": ["ARG"]}, {"md": "06-29", "nombre": "San Pedro y San Pablo (CHILE)", "paises": ["CH"]}, {"md": "07-09", "nombre": "Día de la Independencia (ARG)", "paises": ["ARG"]}, {"md": "07-10", "nombre": "ARG Día no laborable con fines turísticos", "paises": ["ARG"]}, {"md": "07-13", "nombre": "Día de Nuestra Señora del Rosario de Chiquinquirá,", "paises": ["CH"]}, {"md": "07-16", "nombre": "Virgen del Carmen (CH)", "paises": ["CH"]}, {"md": "07-18", "nombre": "Jura de la Constitución (URU)", "paises": ["URU"]}, {"md": "07-20", "nombre": "Día de la Independencia (col)", "paises": ["COL"]}, {"md": "08-07", "nombre": "Batalla de Boyacá COL", "paises": ["COL"]}, {"md": "08-15", "nombre": "Asunción de la Virgen (CH)", "paises": ["CH"]}, {"md": "08-17", "nombre": "Asunción (COL)", "paises": ["COL"]}, {"md": "08-25", "nombre": "Declaratoria de la Independencia (UR)", "paises": ["URU"]}, {"md": "09-16", "nombre": "Día de la Independencia (MX)", "paises": ["MX"]}, {"md": "09-18", "nombre": "Fiestas Patrias (CH)", "paises": ["CH"]}, {"md": "09-19", "nombre": "Glorias del Ejército (CH)", "paises": ["CH"]}, {"md": "10-12", "nombre": "Diversidad Cultural (ARG COL CH Y URU)", "paises": ["ARG", "COL", "CH", "URU"]}, {"md": "10-31", "nombre": "Día de las Iglesias Evangélicas y Protestantes CH", "paises": ["CH"]}, {"md": "11-01", "nombre": "Todos los Santos (CH)", "paises": ["CH"]}, {"md": "11-02", "nombre": "Todos los Santos (COL)", "paises": ["COL"]}, {"md": "11-16", "nombre": "Revolución Mexicana (MX)", "paises": ["MX"]}, {"md": "11-23", "nombre": "Día de la Soberanía Nacional ARG", "paises": ["ARG"]}, {"md": "12-08", "nombre": "Inmaculada Concepción (ARG)", "paises": ["ARG"]}, {"md": "12-25", "nombre": "Navidad (Feriado Global)", "paises": ["Global"]}];
+    // Feriados con fecha exacta por año. Se pueden editar desde la pestaña "Feriados" (los cambios se guardan aparte, no tocan este archivo).
+    window.FERIADOS_DATA = (function () {
+      var NL = 'No laborable', INF = 'Informativo';
+      function F(fecha, nombre, paises, tipo, nota) { return { fecha: fecha, nombre: nombre, paises: paises, tipo: tipo || 'Feriado', nota: nota || '' }; }
+      var D = {};
+      // ── 2026 (como estaba cargado desde el Excel, con correcciones puntuales) ──
+      D[2026] = [
+        F('2026-01-01', 'Año Nuevo', ['Global']),
+        F('2026-01-12', 'Día de los Reyes Magos', ['COL'], '', 'Trasladado desde el 6/1.'),
+        F('2026-02-02', 'Día de la Constitución', ['MX']),
+        F('2026-02-16', 'Carnaval (lunes)', ['ARG', 'URU']),
+        F('2026-02-17', 'Carnaval (martes)', ['ARG', 'URU']),
+        F('2026-03-16', 'Natalicio de Benito Juárez', ['MX']),
+        F('2026-03-23', 'Día no laborable con fines turísticos', ['ARG'], NL, 'Resolución 164/2025.'),
+        F('2026-03-23', 'Día de San José', ['COL'], '', 'Trasladado desde el 19/3.'),
+        F('2026-04-02', 'Día del Veterano y de los Caídos en la Guerra de Malvinas', ['ARG']),
+        F('2026-04-02', 'Jueves Santo', ['COL', 'URU']),
+        F('2026-04-02', 'Jueves Santo', ['ARG', 'MX'], NL, 'ARG: día no laborable (el empleador decide). MX: no es descanso obligatorio por LFT.'),
+        F('2026-04-03', 'Viernes Santo', ['ARG', 'COL', 'MX', 'CH', 'URU'], '', 'MX: no es descanso obligatorio por LFT.'),
+        F('2026-04-04', 'Sábado Santo', ['CH']),
+        F('2026-04-19', 'Desembarco de los 33 Orientales', ['URU']),
+        F('2026-05-01', 'Día del Trabajador', ['Global']),
+        F('2026-05-18', 'Ascensión del Señor', ['COL']),
+        F('2026-05-21', 'Día de las Glorias Navales', ['CH']),
+        F('2026-05-25', 'Día de la Revolución de Mayo', ['ARG']),
+        F('2026-06-08', 'Corpus Christi', ['COL']),
+        F('2026-06-15', 'Paso a la Inmortalidad del Gral. Güemes', ['ARG']),
+        F('2026-06-19', 'Natalicio del Gral. Artigas', ['URU']),
+        F('2026-06-20', 'Paso a la Inmortalidad del Gral. Belgrano', ['ARG']),
+        F('2026-06-29', 'San Pedro y San Pablo', ['COL', 'CH']),
+        F('2026-07-09', 'Día de la Independencia', ['ARG']),
+        F('2026-07-10', 'Día no laborable con fines turísticos', ['ARG'], NL, 'Resolución 164/2025.'),
+        F('2026-07-13', 'Virgen del Rosario de Chiquinquirá', ['COL'], '', 'Nuevo festivo por Ley 2578 de 2026 (9/7, trasladado al lunes).'),
+        F('2026-07-16', 'Virgen del Carmen', ['CH']),
+        F('2026-07-18', 'Jura de la Constitución', ['URU']),
+        F('2026-07-20', 'Día de la Independencia', ['COL']),
+        F('2026-08-07', 'Batalla de Boyacá', ['COL']),
+        F('2026-08-15', 'Asunción de la Virgen', ['CH']),
+        F('2026-08-17', 'Asunción de la Virgen', ['COL'], '', 'Trasladado desde el 15/8.'),
+        F('2026-08-25', 'Declaratoria de la Independencia', ['URU']),
+        F('2026-09-16', 'Día de la Independencia', ['MX']),
+        F('2026-09-18', 'Fiestas Patrias', ['CH']),
+        F('2026-09-19', 'Día de las Glorias del Ejército', ['CH']),
+        F('2026-10-12', 'Diversidad Cultural / Día de la Raza', ['ARG', 'COL', 'CH', 'URU']),
+        F('2026-10-31', 'Día de las Iglesias Evangélicas y Protestantes', ['CH']),
+        F('2026-11-01', 'Todos los Santos', ['CH']),
+        F('2026-11-02', 'Todos los Santos', ['COL'], '', 'Trasladado desde el 1/11.'),
+        F('2026-11-16', 'Día de la Revolución Mexicana', ['MX']),
+        F('2026-11-23', 'Día de la Soberanía Nacional', ['ARG'], '', 'Trasladado desde el 20/11.'),
+        F('2026-12-07', 'Día no laborable con fines turísticos', ['ARG'], NL, 'Resolución 164/2025.'),
+        F('2026-12-08', 'Inmaculada Concepción', ['ARG', 'COL', 'CH']),
+        F('2026-12-25', 'Navidad', ['Global'])
+      ];
+      // ── 2027 ──
+      D[2027] = [
+        F('2027-01-01', 'Año Nuevo', ['Global']),
+        F('2027-01-06', 'Día de Reyes / Día de los Niños', ['URU'], '', 'Feriado con régimen especial (bancos y sector público). Confirmar cómo aplica al equipo.'),
+        F('2027-01-11', 'Día de los Reyes Magos', ['COL'], '', 'Trasladado desde el 6/1.'),
+        F('2027-02-01', 'Día de la Constitución', ['MX'], '', 'Primer lunes de febrero.'),
+        F('2027-02-08', 'Carnaval (lunes)', ['ARG', 'URU']),
+        F('2027-02-09', 'Carnaval (martes)', ['ARG', 'URU']),
+        F('2027-03-15', 'Natalicio de Benito Juárez', ['MX'], '', 'Tercer lunes de marzo.'),
+        F('2027-03-22', 'Día de San José', ['COL'], '', 'Trasladado desde el 19/3.'),
+        F('2027-03-24', 'Día Nacional de la Memoria por la Verdad y la Justicia', ['ARG']),
+        F('2027-03-25', 'Jueves Santo', ['COL', 'URU']),
+        F('2027-03-25', 'Jueves Santo', ['ARG', 'MX'], NL, 'ARG: día no laborable (el empleador decide). MX: no es descanso obligatorio por LFT.'),
+        F('2027-03-26', 'Viernes Santo', ['ARG', 'COL', 'MX', 'CH', 'URU'], '', 'MX: no es descanso obligatorio por LFT.'),
+        F('2027-03-27', 'Sábado Santo', ['CH']),
+        F('2027-04-02', 'Día del Veterano y de los Caídos en la Guerra de Malvinas', ['ARG']),
+        F('2027-04-19', 'Desembarco de los 33 Orientales', ['URU']),
+        F('2027-05-01', 'Día del Trabajador', ['Global'], '', 'Cae sábado.'),
+        F('2027-05-10', 'Ascensión del Señor', ['COL'], '', 'Trasladado al lunes.'),
+        F('2027-05-17', 'Batalla de Las Piedras', ['URU'], '', 'Trasladado desde el 18/5 (martes).'),
+        F('2027-05-21', 'Día de las Glorias Navales', ['CH']),
+        F('2027-05-25', 'Día de la Revolución de Mayo', ['ARG']),
+        F('2027-05-31', 'Corpus Christi', ['COL'], '', 'Trasladado al lunes.'),
+        F('2027-06-06', 'Jornada electoral federal', ['MX'], INF, 'Descanso obligatorio por art. 74 fr. IX de la LFT (elecciones ordinarias). Cae domingo y no se traslada.'),
+        F('2027-06-07', 'Sagrado Corazón de Jesús', ['COL'], '', 'Trasladado al lunes.'),
+        F('2027-06-19', 'Natalicio del Gral. Artigas', ['URU'], '', 'Cae sábado.'),
+        F('2027-06-20', 'Paso a la Inmortalidad del Gral. Belgrano', ['ARG'], '', 'Cae domingo.'),
+        F('2027-06-21', 'Paso a la Inmortalidad del Gral. Güemes', ['ARG'], '', 'Trasladado desde el 17/6 (jueves → lunes siguiente, Ley 27.399). Confirmar con el decreto oficial.'),
+        F('2027-06-21', 'Día Nacional de los Pueblos Indígenas', ['CH'], '', 'Según los calendarios publicados. Reconfirmar con la circular oficial.'),
+        F('2027-06-28', 'San Pedro y San Pablo', ['CH'], '', 'Trasladado desde el 29/6.'),
+        F('2027-07-05', 'San Pedro y San Pablo', ['COL'], '', 'Trasladado desde el 29/6.'),
+        F('2027-07-09', 'Día de la Independencia', ['ARG']),
+        F('2027-07-12', 'Virgen del Rosario de Chiquinquirá', ['COL'], '', 'Festivo nuevo por Ley 2578 de 2026 (9/7, trasladado al lunes).'),
+        F('2027-07-16', 'Virgen del Carmen', ['CH']),
+        F('2027-07-18', 'Jura de la Constitución', ['URU'], '', 'Cae domingo.'),
+        F('2027-07-20', 'Día de la Independencia', ['COL']),
+        F('2027-08-07', 'Batalla de Boyacá', ['COL'], '', 'Cae sábado.'),
+        F('2027-08-15', 'Asunción de la Virgen', ['CH'], '', 'Cae domingo.'),
+        F('2027-08-16', 'Asunción de la Virgen', ['COL'], '', 'Trasladado desde el 15/8.'),
+        F('2027-08-16', 'Paso a la Inmortalidad del Gral. San Martín', ['ARG'], '', 'Trasladado desde el 17/8 (martes → lunes anterior, Ley 27.399). Confirmar con el decreto oficial.'),
+        F('2027-08-25', 'Declaratoria de la Independencia', ['URU']),
+        F('2027-09-16', 'Día de la Independencia', ['MX']),
+        F('2027-09-17', 'Feriado adicional de Fiestas Patrias', ['CH'], '', 'Ley 20.983: el 18 y 19 caen fin de semana.'),
+        F('2027-09-18', 'Fiestas Patrias - Independencia Nacional', ['CH'], '', 'Cae sábado.'),
+        F('2027-09-19', 'Día de las Glorias del Ejército', ['CH'], '', 'Cae domingo.'),
+        F('2027-10-11', 'Diversidad Cultural / Encuentro de Dos Mundos', ['ARG', 'CH', 'URU'], '', 'Trasladado desde el 12/10 (martes → lunes anterior). ARG: confirmar con el decreto oficial.'),
+        F('2027-10-18', 'Día de la Raza', ['COL'], '', 'Trasladado desde el 12/10.'),
+        F('2027-10-31', 'Día de las Iglesias Evangélicas y Protestantes', ['CH'], '', 'Cae domingo.'),
+        F('2027-11-01', 'Todos los Santos', ['COL', 'CH']),
+        F('2027-11-02', 'Día de los Difuntos', ['URU']),
+        F('2027-11-15', 'Día de la Revolución Mexicana', ['MX'], '', 'Tercer lunes de noviembre.'),
+        F('2027-11-15', 'Independencia de Cartagena', ['COL'], '', 'Trasladado desde el 11/11.'),
+        F('2027-11-20', 'Día de la Soberanía Nacional', ['ARG'], '', 'Cae sábado. Confirmar si el decreto lo traslada.'),
+        F('2027-12-08', 'Inmaculada Concepción', ['ARG', 'COL', 'CH']),
+        F('2027-12-25', 'Navidad', ['Global'], '', 'Cae sábado.')
+      ];
+      return D;
+    })();
+    // Avisos por año que se muestran arriba de la pestaña Feriados (cosas por confirmar).
+    window.FERIADOS_PENDIENTES = {
+      2027: [
+        'ARG: todavía no se publicaron los días no laborables con fines turísticos 2027 (el año pasado salieron a fines de diciembre). Cuando salgan, cargalos con "Agregar feriado".',
+        'ARG: Güemes (21/6), San Martín (16/8) y Diversidad Cultural (11/10) están calculados con la regla de traslado de la Ley 27.399. La Soberanía Nacional cae sábado 20/11. Confirmar con el decreto oficial.',
+        'CH: el Día Nacional de los Pueblos Indígenas figura el lunes 21/6 en los calendarios publicados. Reconfirmar con la circular oficial.',
+        'URU: la Semana de Turismo es del 22 al 28/3. El 6/1 es feriado de bancos y sector público.'
+      ]
+    };
     window.INITIAL_TEMPLATES = [{"categoria": "Aniversario Nubiral", "titulo": "Aniversario Nubiral N°14", "texto": "Aniversario Nubiral N°14 (Mail)🎉 ¡Nubiral cumple 14 años! 🎂🤘\n\nCelebramos cada paso que dimos con orgullo, alegría y esa energía que nos hace únicos.\n\n✅ 14 años de innovación constante.\n✅ 14 años creciendo con pasión, talento y generosidad.\n✅ 14 años construyendo juntos una compañía que transforma el presente y potencia el futuro.\n\nGracias a cada uno de ustedes por ser parte de esta historia y hacerlo posible.\n\n¡Vamos por mucho más, siempre a todo volumen!🎸🚀"}, {"categoria": "Campaña Certificaciones", "titulo": "Hola a todos", "texto": "¡Hola a todos! Esperamos que estén muy bien. Queremos contarles que estamos buscando interesados en realizar alguna de las siguientes certificaciones antes del 30 de noviembre de 2024, para seguir fortaleciendo nuestros conocimientos y la relación con nuestros partners. Si te interesa, no dudes en contactarte a talento@nubiral.com¡Agradecemos el compromiso de siempre! ¡Saludos!"}, {"categoria": "Certificados Semestral", "titulo": "Hola Nubirals!En esta oportunidad queremos destacar a…", "texto": "Hola Nubirals!En esta oportunidad queremos destacar a cada una de las personas que con mucha dedicación y esfuerzo, apostó a seguir especializándose, logrando nuevas certificaciones en este 2023. Los felicitamos a todos ellos y estamos orgullosos de que nos acompañen contribuyendo al crecimiento del negocio."}, {"categoria": "EVENTOS & PREMIOS", "titulo": "Family Day:¡Buen día Nubirals", "texto": "Family Day:¡Buen día Nubirals!\n🤹Queremos generar un espacio de alegría y diversión que incluya a los más pequeños de las familias de Nubiral. Por este motivo, abriremos las puertas de nuestras oficinas el miércoles 11/9 de 10 a 13 hs para disfrutar juntos de un espacio recreativo especialmente diseñado para ellos! 🤸\nPara organizarlo les pedimos que nos ayuden completando el siguiente formulario, para confirmar la cantidad de niños, las edades y cualquier restricción alimentaria que debamos tener en cuenta.📝\n¡Esperamos contar con tu participación y la de tus seres queridos!"}, {"categoria": "EVENTOS & PREMIOS", "titulo": "Felicidades por tus 5 años en Nubiral", "texto": "¡Felicidades por tus 5 años en Nubiral! 🎉 ¡Hola Sabri!\n\nEstamos muy emocionados de celebrar con vos: ¡tus 5 años en Nubiral! 🎉✨ Gracias por tu dedicación, esfuerzo y todo lo que aportas día a día. Te valoramos mucho, y es por eso que queremos reconocer tu compromiso con algo especial.\n\nTe adjuntamos las opciones de viaje disponibles como parte de tu regalo de aniversario. Si necesitas ajustar algo, no dudes en ponerte en contacto con nuestra agencia de viajes a través del siguiente correo: laura@etonnant.tur.ar. Ellos estarán disponibles para ayudarte a organizar una experiencia única.\n\n¡Esperamos que disfrutes de este merecido reconocimiento y sigas brillando en Nubiral!\n\nUn gran abrazo,"}, {"categoria": "EVENTOS & PREMIOS", "titulo": "Fiesta fin de año", "texto": "Fiesta fin de año: Buenas tardes Nubirals! 🤩\nQueríamos recordarles que se viene nuestra fiesta de fin de añoo!🐧 El jueves 21 de noviembre, a partir de las 20:30 hs, nos reuniremos en Augusto para cerrar el año con una noche de buena comida, música y muchas risas.\nEs importante completar el siguiente formulario para confirmar su asistencia, y mencionarnos si cuentan con alguna restricción alimentaria.\n¡Nos vemos dentro de muy poco! 🥂🎉"}, {"categoria": "EVENTOS & PREMIOS", "titulo": "Fiesta Fin de Año Colombia", "texto": "¡Fiesta Fin de Año Colombia! 😎 ( Mail) ¡Hola equipo!\n\n¡La fiesta de fin de año está cada vez más cerca y queremos que formes parte de este gran festejo! El jueves 12 de diciembre, a partir de las 19:00 hs, nos reuniremos en Fantasma para cerrar el año con una celebración especial. Hemos realizado un ajuste en la locación para garantizar una experiencia aún mejor para todos.\n\nNos espera una noche llena de buena comida, música y momentos inolvidables para cerrar el año.\n\nTe invitamos a completar este formulario para confirmar tu asistencia y detallar cualquier restricción alimentaria que debamos considerar.\n\n¡Estamos emocionados por verte y brindar juntos por todo lo que logramos este año!\n¡Te esperamos!"}, {"categoria": "EVENTOS & PREMIOS", "titulo": "Nubiral Point- Aniversario Nubiral  ¡Nubirals", "texto": "Nubiral Point- Aniversario Nubiral ( Mail) ¡Nubirals! Se viene un nuevo Nubiral Point✨\n\nEl jueves 22/5 a las 17 hs (ARG) los invitamos a conectarse desde donde estén para celebrar juntos el Aniversario de Nubiral. 💙🌍\n\nCelebramos 14 años de crecimiento, transformación y un equipo que sigue dejando su huella en cada paso.\n\nCompartiremos un encuentro virtual global para celebrar este camino que seguimos construyendo juntos. 🚀\n\n¡Te esperamos!"}, {"categoria": "EVENTOS & PREMIOS", "titulo": "Sorteo Fin de Año-  ¡Hola Ricardo", "texto": "Sorteo Fin de Año- ( Mail) ¡Hola Ricardo!😎\n\n📣Queremos agradecerte por participar del sorteo de fin de año y compartirte que tu premio ya se encuentra disponible dentro de la plataforma Mendel.\n\nPodrás acceder al mismo seleccionando la campaña -Nubiral - Sorteo de fiesta de fin de año- y utilizarlo de manera libre, sin restricciones de rubro. En caso que el crédito lo consumas en diferentes pagos, no olvides seleccionar la campaña correspondiente en cada compra.\n\nA tener en cuenta, su vigencia es de 6 meses, pero es importante que tengas presente que el crédito habitual continua teniendo un vencimiento mensual.\n\n¡Esperamos que disfrutes de este premio!🤩\n\nUn gran abrazo,"}, {"categoria": "EVENTOS & PREMIOS", "titulo": "último Nubiral Point", "texto": "último Nubiral Point: ¡Hola, Nubirals! 😊\nEste año se acerca a su fin y tenemos una invitación especial para todos ustedes. ¡El jueves 19/12 a las 16:30 hs ARG celebraremos nuestro último Nubiral Point del 2024!\nSerá un encuentro virtual global donde haremos un balance del año y daremos a conocer los premiados del Nubiral Recognition. 🏅\n🌎 Nos encantaría que todos puedan participar y conectar, sin importar desde dónde se encuentren. ¡Esperamos verlos para disfrutar y celebrar juntos! ✨\n¡Nos vemos el 19!"}, {"categoria": "Feriados", "titulo": "Feriados días no laborables", "texto": "Feriados días no laborables: Nubirals, esperamos se encuentren muy bien.Les informamos que el día jueves 01 de mayo será feriado en todos los países por el día del trabajador. En cuanto al viernes 02 de mayo, en Argentina será día no laborable. Recuerden conversar con sus líderes, si fuera necesario, para coordinar y garantizar el cumplimiento de los compromisos asumidos con clientes y proveedores. En el resto de los países, el viernes 02 se trabajará de manera habitual."}, {"categoria": "Feriados", "titulo": "Festividades", "texto": "Festividades: Nubirals!!\nSe acercan las fiestas y queremos que puedan disfrutarlas al máximo con sus seres queridos. Por eso les contamos que este año otorgaremos como libres los días lunes 23, martes 24, lunes 30 y martes 31 de diciembre para que puedan extender su descanso y celebrar como se merecen. 🎁\nQuienes tengan compromisos asumidos con clientes, les pedimos que conversen con sus líderes para poder atenderlos y a su vez coordinar para disfrutar de este beneficio sin dejar de cumplir con nuestras responsabilidades. 💡\nAprovechemos este tiempo para recargar energías, compartir momentos especiales y volver listos para arrancar un nuevo año lleno de desafíos y logros.🚀"}, {"categoria": "Feriados", "titulo": "Nubirals, esperamos se encuentren muy bien.Les informamos…", "texto": "Nubirals, esperamos se encuentren muy bien.Les informamos que mañana miércoles 09/07 es feriado en Argentina para tenerlo en cuenta a la hora de contactar a los colaboradores residentes allí."}, {"categoria": "GPTW", "titulo": "Extender Encuesta", "texto": "Extender Encuesta: Nubirals! Les compartimos las últimas novedades.\n📣Decidimos extender la fecha de cierre de la encuesta GPTW hasta mañana 11/03 a las 17 hs.\nEntre todos hemos logrado un buen índice de participación, pero si aún no completaste la encuesta y queres sumar tu opinión todavía estas a tiempo! Nos encantaría poder escuchar todas las voces. ✨\nRevisa tu correo que hoy te estará llegando un último recordatorio para acceder al link 💌\nPróximamente estaremos compartiendo los resultados.\nGracias a todos por su compromiso!!!"}, {"categoria": "GPTW", "titulo": "Lanzamiento", "texto": "Lanzamiento: ¡Nubirals!\nEstamos muy contentos de contarles que este año lanzaremos nuevamente la encuesta de medición de clima GPTW de manera regional 🌎\nEn Nubiral, cada uno de ustedes es fundamental, y por eso queremos conocer cómo se sienten, qué aspectos valoran y qué podemos mejorar para seguir creciendo juntos.\n👉 El jueves 20/02 recibirán en su correo la encuesta, diseñada para evaluar cómo vivieron el 2024 y cómo están hoy, sin importar su antigüedad en la compañía ¡Queremos escuchar todas las voces!\n✨ Les recordamos que todas las respuestas serán tratadas con absoluta confidencialidad, garantizando un espacio seguro y abierto para compartir sus opiniones.\nAgradecemos su compromiso y participación en este proceso que construimos entre todos y que es clave para seguir fortaleciendo nuestra cultura ❤️"}, {"categoria": "GPTW", "titulo": "Ranking", "texto": "Ranking: Nubirals, ¡tenemos una gran noticia para compartir! ✨\nPor primera vez, Nubiral formó parte del Ranking Nacional de los Mejores Lugares para Trabajar en Argentina 2025 de Great Place to Work, alcanzando el puesto #10 en nuestra categoría🏆\nEste logro es el resultado de nuestra encuesta GPTW 2024 y representa el último ranking basado en esa medición. Ser reconocidos en este ranking es un reflejo del espíritu que compartimos en Nubiral y de la cultura que construimos entre todos. Hoy celebramos este logro con orgullo y gratitud.\n🙌 ¡Gracias a todos por ser parte de esta comunidad y por hacer de Nubiral un espacio donde las personas y las ideas pueden crecer!\nLes compartimos algunas fotos de la premiación que tuvo lugar en el día de ayer🫶\n#GreatPlaceToWork #GPTWArgentina2025 #OrgulloNubiral 🚀"}, {"categoria": "GPTW", "titulo": "Resultados de nuestra última encuesta GPTW 2025", "texto": "Resultados de nuestra última encuesta GPTW 2025🏆 ( Mail) Nubirals, es un orgullo enorme compartir con ustedes los resultados de la última encuesta y contarles que obtuvimos la Certificación Great Place To Work 🏅en Argentina 🇦🇷 Colombia 🇨🇴y Mexico 🇲🇽\n¡Estamos muy contentos de seguir alcanzando resultados excepcionales juntos!\nValoramos enormemente su participación y la confianza que siempre nos brindan. Conocer su feedback es esencial para continuar creciendo y construir un gran lugar para trabajar.\nEl esfuerzo, la dedicación y el compromiso de cada uno de ustedes hacen que Nubiral sea único 🙌 Nubiral lo construimos entre todos, y cada paso es un logro compartido 🌟"}, {"categoria": "Info Util", "titulo": "Actualización Slack - 2025-  Nubirals, buenas tardes", "texto": "Actualización Slack - 2025- ( Mail) Nubirals, buenas tardes!\n\nEn esta oportunidad queríamos contarles que a partir del 15 de marzo de 2025, Slack dejará de admitir las siguientes versiones de aplicaciones y navegadores:\nAplicación para computadora de Slack: 4.36 y versiones anteriores\nAplicación para dispositivos móviles de Slack: 24.02.40 y versiones anteriores\nNavegadores: Safari 17, Chrome 122, Edge 122, Firefox 123 y versiones anteriores\nA continuación les compartimos un link en el que encontrarán una guía para verificar qué versión de Slack tienen actualmente instalada en sus dispositivos y también cómo realizar la actualización de la misma.\nTambién les compartimos los pasos a seguir para realizar las actualizaciones de los navegadores mencionados.\nActualizar Google Chrome\nActualizar Safari\nActualizar Edge\nActualizar Firefox\nEn los dispositivos móviles deberán ingresar en su tienda de aplicaciones (Play Store en Android, App Store en iOS) e instalar la última versión disponible de Slack.\nPara poder seguir usando Slack sin interrupción, recomendamos que lo hagan antes de la fecha indicada.\nPueden contactar al equipo de IT Support por cualquier consulta que surja.\n\nSaludos!"}, {"categoria": "Info Util", "titulo": "Bienvenidos a PeopleForce", "texto": "Bienvenidos a PeopleForce ( Mail)\nNubirals, buenos días!\nEstamos emocionados de anunciar un paso más hacia la mejora continua de nuestros procesos: a partir de ahora, contaremos con People Force como nueva plataforma de gestión. Sabemos lo importante que es tener herramientas que nos permitan trabajar mejor y de manera más ágil. Con People Force, buscamos facilitar los procesos administrativos y potenciar la experiencia de cada miembro del equipo. 🚀\n\n¿Qué es People Force?\nEs una solución moderna y eficiente diseñada para simplificar la gestión de distintos procesos, ofreciendo una experiencia intuitiva para todos. Desde la autogestión de datos hasta herramientas avanzadas para el seguimiento y desarrollo profesional, esta plataforma nos ayudará a centralizar y trabajar de manera global. 🇨🇴 🇲🇽 🇦🇷 🇺🇾\n\n¿Qué podrás hacer en People Force?\n📝 Actualizar y gestionar tus datos personales de manera sencilla.\n🌴 Registrar tus licencias y solicitudes de días libres.\n📄 Acceder a tus recibos de sueldo y documentos importantes.\n🎯 Realizar evaluaciones de desempeño y seguimiento de objetivos.\n\n¿Qué sigue?\nPróximamente, estaremos incorporando nuevas funcionalidades para seguir ajustándonos a las necesidades y enriquecer la experiencia.\n\n📅 En breve recibirás un correo con tus credenciales para ingresar a la plataforma. Adjunto encontrarás el instructivo que te ayudará a explorar la herramienta.\n\nQuedamos atentos a cualquier consulta que pueda surgir al channel de Slack #peopleteam-consultas.\n\nSaludos,"}, {"categoria": "Info Util", "titulo": "Disponibilidad Oficinas Sucre 11/09", "texto": "¡Disponibilidad Oficinas Sucre 11/09! Buenas a todos! 😊\n\nSe acerca el Family Day y estamos muy contentos por la gran convocatoria que hemos tenido.\n\nLes pedimos que tengan en consideración, para la organización de su agenda, que debido al evento, el miércoles 11/09 las oficinas de Sucre podrán tener mayor concurrencia que la habitual.\n\n¡Los esperamos! 🤸🏼"}, {"categoria": "Info Util", "titulo": "Novedades ( Salida Pato Savio).", "texto": "Novedades ( Salida Pato Savio). Buenas tardes, Nubirals!\n\nQueremos compartirles que este viernes, Pato Savio estará dejando la compañía para emprender un nuevo reto profesional. Agradecemos mucho su dedicación y calidad humana durante el tiempo que estuvo con nosotros y le deseamos todos los éxitos en sus nuevos proyectos.\n\nEstaremos trabajando en su reemplazo para seguir fortaleciendo nuestra Estrategia Comercial.\n\n¡Le deseamos lo mejor en esta nueva etapa que emprende!\n\nSaludos,"}, {"categoria": "Info Util", "titulo": "Nubiral Insigths Center", "texto": "Nubiral Insigths Center ( Mail)📣 ¡Hola equipo!\n\nQueremos compartirles que sumamos un nuevo espacio disponible en la Biblioteca de PeopleForce. A partir de hoy van a encontrar el Nubiral Insights Center, un repositorio con recursos estratégicos y comerciales diseñados para ayudarles a comprender y comunicar mejor nuestras soluciones.\n\nEste espacio reúne materiales como:\n- Casos de éxito\n- Ebooks & Papers\n- Brochures y One Sheets\n- Guías Técnicas y Whitepapers\n- Nubiral Deck\n- Videos institucionales\n\n🔎 Lo van a encontrar junto al ya conocido Kit Marketing & Communications, que sigue funcionando como siempre para acceder a templates de presentaciones, manual de marca, portadas de LinkedIn, fondos de Meet, entre otros recursos prácticos para el día a día. Aquellos que continúen usando el Drive lo verán replicado de la misma forma.\n\n⚠ Sobre el uso de templates ⚠\n\nEs importante no modificar colores, logos y tipografías, y evitar el uso de versiones antiguas. Además, les recomendamos siempre trabajar estos materiales —especialmente las presentaciones— de forma online, y no de manera local.\nEn el caso de las presentaciones externas donde se hayan aplicado varias modificaciones sobre el template, los invitamos a compartir el link a design@nubiral.com para que el equipo de Marketing pueda validarlo.\n\nUnificar nuestra imagen y mensajes no solo potencia nuestra marca, sino que también nos posiciona con mayor claridad y profesionalismo frente a clientes y partners. 🚀\n\n¡Muchas gracias a todos!"}, {"categoria": "Info Util", "titulo": "Nuevo Proceso para Solicitud de Capacitaciones /…", "texto": "Nuevo Proceso para Solicitud de Capacitaciones / Certificaciones ( Mail) Nubirals, buenos días!\n\n📣Con el objetivo de optimizar nuestros procesos y brindarles una mejor experiencia, les informamos que a partir de ahora, la solicitud de certificaciones o capacitaciones que anteriormente se realizaba por correo electrónico mediante el formulario R.026, se gestionará a través de PeopleForce. Esta nueva modalidad permitirá un seguimiento más ágil y organizado de todas las solicitudes.\n\nA continuación les compartimos el instructivo donde podrán encontrar el paso a paso para gestionar las solicitudes de formación a través de PeopleForce. 📝\n\nAprovechamos la oportunidad para compartirles adjunto el Programa de Incentivos por Certificaciones Nubiral 🏅actualizado, en el cual hemos incorporado nuevas certificaciones.\n\n¡Quedamos a disposición por cualquier consulta!\n\nSaludos,"}, {"categoria": "Info Util", "titulo": "Recordatorio Family Day.", "texto": "Recordatorio Family Day. Nubirals,\n\nLes recordamos que el miércoles 11/9 de 10 a 13 hs, estaremos celebrando el Family Day en la oficina de Sucre junto a los mini nubis que se quieran sumar. 🤸🏼\n\nLes pedimos completen el siguiente formulario a quienes no lo hayan hecho todavía donde nos informarán sobre la cantidad de niños que nos acompañarán, las edades y cualquier restricción alimentaria que debamos tener en cuenta.📋 Tienen tiempo hasta el día viernes 30/08 para confirmar la asistencia.\n\n¡Esperamos contar con su participación y la de sus seres queridos!💫\n\nSaludos,"}, {"categoria": "Info Util", "titulo": "Regalo Fin de Año", "texto": "Regalo Fin de Año! Buenas tardes Nubirals! ✨\n\nQueremos asegurarnos de que reciban su regalo de fin de año sin inconvenientes. Para eso necesitamos que por favor completen este formulario antes del jueves 05/12 y nos indiquen el domicilio donde desean recibirlo, tal como aparece en Google Maps.\n\nImportante:\n• En esa dirección debe haber una persona disponible para recibir el paquete.\n• Si están en Buenos Aires, tienen la opción de recibirlo en la oficina y retirarlo antes del viernes 20/12/2024. (Luego de esa fecha las oficinas se encontrarán cerradas y volverán a habilitarse el 06/01/2025).\n• Una vez enviado el formulario con los datos de entrega, no podemos modificarlo.\n\n¡Gracias por su colaboración y felices fiestas!🤩"}, {"categoria": "Info Util", "titulo": "Renovación - Oficinas Pampa  Hola, Nubirals", "texto": "¡Renovación - Oficinas Pampa ( Mail) Hola, Nubirals! 👋 ¿Cómo están?\n\nEsperamos que estén disfrutando la renovación de nuestras oficinas de Pampa. ¡Estamos listos para vivirla juntos! 🎉\n\nPara que podamos mantener este espacio en las mejores condiciones, les recordamos algunos detalles clave:\n\n✅ Dejar los espacios de trabajo despejados al finalizar el día.\n✅ Mantener el orden en las salas de reuniones después de usarlas.\n✅ Lavar los utensilios que cada uno utiliza.\n\nCon estos pequeños gestos y la buena onda de siempre, seguimos cuidando y disfrutando de nuestro lugar.\n\n¡Gracias por la colaboración de todos!\n🚀 ¡Nos vemos en la oficina!"}, {"categoria": "Nubiral Recognition", "titulo": "Nubiral Plus Nubirals", "texto": "Nubiral Plus Nubirals! Tenemos la gran alegría de compartir con ustedes quienes han sido premiados a lo largo del primer semestre del 2024, a través de nuestro reconocimiento Nubiral Plus🤗👏\n¡Felicitamos muy especialmente a cada uno de ellos por su entrega, compromiso y dedicación!🚀🐧"}, {"categoria": "Nubiral Recognition", "titulo": "Teammate", "texto": "Teammate: ¡Hola Nubirals! 😊\nQueremos recordarte que aún estás a tiempo para participar en el reconocimiento Nubiral Teammate y destacar a ese compañero o compañera que marca la diferencia con su empatía, compañerismo y espíritu colaborativo. 💙\n🗓️ Fecha límite: ¡Hasta el martes 03/12!\n👉 Completa tu nominación a través del siguiente formulario: Nubiral Teammate\nNo pierdas esta oportunidad de reconocer a quienes inspiran y fortalecen nuestra cultura cada día. 🙌\n¡Gracias por ser parte de esta iniciativa!"}, {"categoria": "Referidos", "titulo": "https://nubiral.peopleforce.io/careers", "texto": "https://nubiral.peopleforce.io/careers"}, {"categoria": "Referidos", "titulo": "Les compartimos las vacantes libres que tenemos hasta el…", "texto": "Les compartimos las vacantes libres que tenemos hasta el momento:"}, {"categoria": "Referidos", "titulo": "Los invitamos a conocer la Política de Referidos 2025…", "texto": "Los invitamos a conocer la Política de Referidos 2025 disponible en Información para Colaboradores en la Biblioteca de PeopleForce."}, {"categoria": "Referidos", "titulo": "Nubirals, ¡Tenemos búsquedas abiertas", "texto": "Nubirals, ¡Tenemos búsquedas abiertas!"}, {"categoria": "Welness Check in", "titulo": "Encuesta Wellness Check In  ¡Buenas tardes", "texto": "Encuesta Wellness Check In ( Mail) ¡Buenas tardes!\n\n¡Queremos saber cómo estás viviendo tu experiencia en Nubiral! 🚀Este año estamos explorando nuevas formas de mantenernos conectados y recibir tu feedback.\nEn Nubiral creemos que es clave entender cómo te sentís para acompañarte en cada paso de este viaje juntos.\nPara llevar a cabo este objetivo, te compartimos el link de una encuesta de pulso y quedamos a disposición por cualquier consulta.📋\n\n¡Saludos!"}];
     window.INITIAL_BACKLOG = [{"tipo": "Info Útil", "titulo": "Feriados/ Dia no laborables", "nota": "Sin fecha", "objetivo": "Informar", "canal": ["Slack"], "audiencia": [], "responsable": "HRBP"}, {"tipo": "Info Útil", "titulo": "Acreditación Haberes", "nota": "Sin fecha", "objetivo": "Informar", "canal": ["Mail"], "audiencia": ["Global"], "responsable": "Compesaciones&Beneficios"}, {"tipo": "Beneficios", "titulo": "Programa de Referidos", "nota": "Recurrente (semanal)", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Proceso Interno", "titulo": "Reminder Etapa Autoevaluación", "nota": "Sin fecha", "objetivo": "Desarrollo", "canal": ["Mail", "Slack"], "audiencia": ["Global"], "responsable": "HRBP"}, {"tipo": "Info Útil", "titulo": "Guarderia", "nota": "Sin fecha", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Proceso Interno", "titulo": "GPTW 2025: ¡Cada opinión cuenta!", "nota": "Sin fecha", "objetivo": "Cercania Colaboradores", "canal": ["Mail", "Slack"], "audiencia": ["Global"], "responsable": "HRBP"}, {"tipo": "Info Útil", "titulo": "Novedades estructura??", "nota": "A definir (TBD)", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Info Útil", "titulo": "Charla Informativa Ganancias", "nota": "A definir (TBD)", "objetivo": "Informar", "canal": ["Slack"], "audiencia": ["Global"], "responsable": "Compensaciones & Beneficios"}, {"tipo": "Proceso Interno", "titulo": "Team Landing??", "nota": "A definir (TBD)", "objetivo": "Formacion Interna", "canal": ["Mail"], "audiencia": [], "responsable": "HRBP"}, {"tipo": "Capacitaciones", "titulo": "Own The Challenge 2.0", "nota": "A definir (TBD)", "objetivo": "Feedback Formacion Interna", "canal": ["Mail"], "audiencia": [], "responsable": "HRBP"}, {"tipo": "Eventos Internos", "titulo": "Nubiral Plus", "nota": "Sin fecha", "objetivo": "Promover una cultura de reconocimiento", "canal": ["Mail"], "audiencia": [], "responsable": "HRBP"}, {"tipo": "Capacitaciones", "titulo": "AWS GEN IA Bootcamp?", "nota": "A definir (TBD)", "objetivo": "Formacion", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Capacitaciones", "titulo": "Encuesta Satisfacción - AWS GEN IA Bootcamp", "nota": "A definir (TBD)", "objetivo": "Feedback Formacion", "canal": ["Mail"], "audiencia": [], "responsable": ""}, {"tipo": "Efemerides", "titulo": "20 de Julio - Dia del Amigo FLYER A evaluar si hacemos acción", "nota": "A definir (TBD)", "objetivo": "Celebrar", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Eventos Internos", "titulo": "Nubiral Point- Dia del Amigo", "nota": "A definir (TBD)", "objetivo": "Integración", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Beneficios", "titulo": "Beneficios", "nota": "A definir (TBD)", "objetivo": "Informar", "canal": [], "audiencia": [], "responsable": "Compesaciones&Beneficios"}, {"tipo": "Info Útil", "titulo": "Novedades de Negocio", "nota": "Sin fecha", "objetivo": "Informar", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Efemerides", "titulo": "Dia del niño FLYER", "nota": "A definir (TBD)", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Otro", "titulo": "Family Day?", "nota": "A definir (TBD)", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Capacitaciones", "titulo": "Retomamos Workshop -> 1er sesión", "nota": "Sin fecha", "objetivo": "Formación", "canal": ["Slack"], "audiencia": [], "responsable": "HRBP"}, {"tipo": "Proceso Interno", "titulo": "Ranking Los Mejores Lugares para Trabajar™ en América Latina 2026", "nota": "A definir (TBD)", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Eventos Internos", "titulo": "Family Day | dia del maestro", "nota": "A definir (TBD)", "objetivo": "Integración", "canal": [], "audiencia": ["Global"], "responsable": ""}, {"tipo": "Info Útil", "titulo": "Tips Vacaciones", "nota": "Sin fecha", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Auditoria Interna", "titulo": "Pre Auditoria ISO 9001", "nota": "A definir (TBD)", "objetivo": "Reforzar compromiso con calidad", "canal": [], "audiencia": [], "responsable": "HRBP"}, {"tipo": "Eventos Internos", "titulo": "Save the date – Fiesta fin de año", "nota": "A definir (TBD)", "objetivo": "Convovar y motivar", "canal": [], "audiencia": ["Global"], "responsable": "HRBP"}, {"tipo": "Info Útil", "titulo": "Días libres por Festividades", "nota": "Sin fecha", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Proceso Interno", "titulo": "Ranking Los Mejores Lugares para Trabajar™ en el Mundo 2026", "nota": "A definir (TBD)", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Proceso Interno", "titulo": "Taller Nuevos Ev + Feedback Consciente 2.0", "nota": "A definir (TBD)", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Info Útil", "titulo": "Tarjeta de Fin de año para Proveedores / Clientes o Terceros", "nota": "Sin fecha", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Proceso Interno", "titulo": "Push Etapas Evaluacion de Desempeño", "nota": "Sin fecha", "objetivo": "", "canal": ["Slack"], "audiencia": [], "responsable": ""}, {"tipo": "Eventos Internos", "titulo": "Nubiral Point- Cierre de año", "nota": "A definir (TBD)", "objetivo": "Integración", "canal": [], "audiencia": [], "responsable": ""}, {"tipo": "Info Útil", "titulo": "Lanzamiento Evaluación de Desempeño", "nota": "A definir (TBD)", "objetivo": "", "canal": ["Mail", "Slack", "PeopleForce"], "audiencia": [], "responsable": "HRBP"}];
     window.INITIAL_HISTORICO = [{"md": "01-26", "anio": 2026, "tipo": "Beneficios", "titulo": "Kit Escolar", "objetivo": "Informar", "canal": ["Mail", "PeopleForce"], "audiencia": ["ARG", "COL", "MX", "CH"], "responsable": "Compensaciones & Beneficios"}, {"md": "01-26", "anio": 2026, "tipo": "Info Útil", "titulo": "Reminder hacer uso de los días de descanso", "objetivo": "Informar", "canal": ["Mail", "PeopleForce"], "audiencia": [], "responsable": ""}, {"md": "02-05", "anio": 2025, "tipo": "Info Útil", "titulo": "Acreditación Haberes", "objetivo": "Informar", "canal": ["Mail"], "audiencia": ["Global"], "responsable": "Compensaciones & Beneficios"}, {"md": "02-05", "anio": 2025, "tipo": "Proceso Interno", "titulo": "Cambio de color de marca", "objetivo": "Informar", "canal": ["Mail", "Slack", "PeopleForce"], "audiencia": [], "responsable": ""}, {"md": "02-13", "anio": 2026, "tipo": "Proceso Interno", "titulo": "Lanzamiento Encuesta GPTW", "objetivo": "Cercanía Colaboradores", "canal": ["Mail", "Slack"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "02-18", "anio": 2026, "tipo": "Proceso Interno", "titulo": "GPTW 2025: La encuesta ya empezó", "objetivo": "Cercanía Colaboradores", "canal": ["Mail", "Slack"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "03-05", "anio": 2026, "tipo": "Info Útil", "titulo": "Acreditación Haberes", "objetivo": "Informar", "canal": ["Mail"], "audiencia": ["Global"], "responsable": "Compensaciones & Beneficios"}, {"md": "03-06", "anio": 2026, "tipo": "Efemerides", "titulo": "8 de marzo - Dia de la Mujer", "objetivo": "Informar", "canal": ["General"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "03-06", "anio": 2026, "tipo": "Proceso Interno", "titulo": "GTPW 2025: ¡Quedan pocos días para responder la encuesta GPTW 2025!", "objetivo": "Cercanía Colaboradores", "canal": ["Mail", "Slack"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "03-10", "anio": 2026, "tipo": "Proceso Interno", "titulo": "GPTW 2025: ¡Último día!", "objetivo": "Cercanía Colaboradores", "canal": ["Mail", "Slack"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "03-10", "anio": 2026, "tipo": "Proceso Interno", "titulo": "GPTW 2025: ¡Gracias a toidos por participar!", "objetivo": "Cercanía Colaboradores", "canal": ["Mail", "Slack"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "03-12", "anio": 2026, "tipo": "Proceso Interno", "titulo": "GPTW 2025: ¡Extendemos la fecha de cierre!", "objetivo": "Cercanía Colaboradores", "canal": ["Mail", "Slack"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "03-19", "anio": 2026, "tipo": "Proceso Interno", "titulo": "Resultados GPTW- Certifcacion GPTW", "objetivo": "Informar", "canal": ["Mail", "Slack"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "03-31", "anio": 2026, "tipo": "Info Útil", "titulo": "Reminder: Último día para cargar Ganancias", "objetivo": "Informar", "canal": ["Slack"], "audiencia": ["Global"], "responsable": "Compensaciones & Beneficios"}, {"md": "04-04", "anio": 2026, "tipo": "Info Útil", "titulo": "Acreditación Haberes", "objetivo": "Informar", "canal": ["Mail"], "audiencia": ["Global"], "responsable": "Compensaciones & Beneficios"}, {"md": "04-06", "anio": 2026, "tipo": "Efemerides", "titulo": "Felices Pascuas", "objetivo": "Celebrar", "canal": ["General"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "04-21", "anio": 2026, "tipo": "Proceso Interno", "titulo": "Ranking Mejores Lugares para Trabajar™ en Tecnología 2026", "objetivo": "Celebrar", "canal": ["Mail", "Slack"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "04-30", "anio": 2026, "tipo": "Efemerides", "titulo": "Día del animal, flyer?", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"md": "05-01", "anio": 2026, "tipo": "Efemerides", "titulo": "1 de mayo - Día del trabajo", "objetivo": "Celebrar", "canal": ["General"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "05-05", "anio": 2026, "tipo": "Info Útil", "titulo": "Acreditación Haberes", "objetivo": "Informar", "canal": ["Mail"], "audiencia": ["Global"], "responsable": "Compensaciones & Beneficios"}, {"md": "05-09", "anio": 2026, "tipo": "Info Útil", "titulo": "Actualización Insight Center", "objetivo": "Informar", "canal": ["Mail"], "audiencia": ["Global"], "responsable": "Marketing"}, {"md": "05-15", "anio": 2026, "tipo": "Info Útil", "titulo": "Actualización NubiCV", "objetivo": "Mantener actualizados los nubicv de los perfiles IT", "canal": ["Slack"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "05-19", "anio": 2026, "tipo": "Eventos Internos", "titulo": "Nubiral Point- Aniversario", "objetivo": "Integración", "canal": [], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "05-19", "anio": 2025, "tipo": "Efemerides", "titulo": "Aniversario Nubiral", "objetivo": "Celebrar", "canal": ["Mail", "Slack"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "05-21", "anio": 2025, "tipo": "Proceso Interno", "titulo": "Lanzamiento Wellness Check in 1.1", "objetivo": "Cercanía Colaboradores", "canal": ["Mail", "Slack"], "audiencia": ["Global"], "responsable": "HRBP"}, {"md": "05-21", "anio": 2025, "tipo": "Proceso Interno", "titulo": "Ranking Mejores Lugares para Trabajar™ Empresas que Cuidan 2026", "objetivo": "no quedamos en el ranking", "canal": [], "audiencia": [], "responsable": ""}, {"md": "06-05", "anio": 2026, "tipo": "Info Útil", "titulo": "Acreditación Haberes", "objetivo": "Informar", "canal": ["Mail"], "audiencia": ["Global"], "responsable": "Compensaciones & Beneficios"}, {"md": "06-16", "anio": 2025, "tipo": "Efemerides", "titulo": "Dia del ingeniero flyer", "objetivo": "Celebrar", "canal": [], "audiencia": [], "responsable": ""}, {"md": "06-19", "anio": 2026, "tipo": "Info Útil", "titulo": "Funcionalidades Slack", "objetivo": "Promover comunicacion eficiente", "canal": ["Slack"], "audiencia": [], "responsable": ""}, {"md": "06-21", "anio": 2026, "tipo": "Efemerides", "titulo": "Día del padre", "objetivo": "Celebrar", "canal": ["Slack"], "audiencia": ["ARG"], "responsable": ""}, {"md": "06-25", "anio": 2026, "tipo": "Proceso Interno", "titulo": "Ranking Los Mejores Lugares para Trabajar™ para PyMEs 2026", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"md": "06-28", "anio": 2025, "tipo": "Efemerides", "titulo": "Día del orgullo - Proponer posteo de diversidad e inclusión FLYER", "objetivo": "Celebrar", "canal": [], "audiencia": [], "responsable": ""}, {"md": "07-01", "anio": 2025, "tipo": "Info Útil", "titulo": "Reminder baja de wellhub", "objetivo": "Informar", "canal": ["Mail"], "audiencia": [], "responsable": "Compensaciones & Beneficios"}, {"md": "07-15", "anio": 2025, "tipo": "Estructura", "titulo": "Novedades Compañia", "objetivo": "Informar", "canal": ["Mail", "Slack", "General"], "audiencia": ["Global"], "responsable": ""}, {"md": "07-15", "anio": 2025, "tipo": "Eventos Internos", "titulo": "Nubiral Plus", "objetivo": "Celebrar", "canal": ["Mail"], "audiencia": [], "responsable": "HRBP"}, {"md": "07-23", "anio": 2026, "tipo": "Proceso Interno", "titulo": "Ranking Mejores Lugares para Trabajar™ para Generación Silver 2026+", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"md": "07-25", "anio": 2025, "tipo": "Efemerides", "titulo": "Dia del SysAdmin (último viernes del mes) FLYER", "objetivo": "Celebrar", "canal": [], "audiencia": [], "responsable": ""}, {"md": "09-04", "anio": 2025, "tipo": "Efemerides", "titulo": "04 de septiembre - Día de la secretaría ( flyer | saludo individual | regalo )", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"md": "09-13", "anio": 2025, "tipo": "Efemerides", "titulo": "Día del programador Flyer", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"md": "09-17", "anio": 2025, "tipo": "Proceso Interno", "titulo": "Ranking GPTW: Mejores Lugares para Trabajar: Mujeres.", "objetivo": "", "canal": ["Slack"], "audiencia": [], "responsable": "HRBP"}, {"md": "09-21", "anio": 2025, "tipo": "Efemerides", "titulo": "21 de septiembre - Dia de la primavera comunicar con FLYER (en caso de after). A evaluar si hacemos acción.", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"md": "10-01", "anio": 2025, "tipo": "Info Útil", "titulo": "Días Nubiral nueva vigencia", "objetivo": "Informar", "canal": ["PeopleForce"], "audiencia": ["ARG"], "responsable": "HRBP"}, {"md": "10-19", "anio": 2025, "tipo": "Efemerides", "titulo": "Día de la Madre 2023 FLYER (comunicar en staff arg)", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"md": "10-22", "anio": 2025, "tipo": "Proceso Interno", "titulo": "Ranking Los Mejores Lugares para Trabajar™ para Talento Joven 2026", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"md": "11-14", "anio": 2025, "tipo": "Info Útil", "titulo": "Días libres por Festividades", "objetivo": "Informar", "canal": ["Mail", "Slack"], "audiencia": ["Global"], "responsable": ""}, {"md": "12-24", "anio": 2025, "tipo": "Efemerides", "titulo": "Navidad", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}, {"md": "12-31", "anio": 2025, "tipo": "Efemerides", "titulo": "Año Nuevo", "objetivo": "", "canal": [], "audiencia": [], "responsable": ""}];
@@ -58,7 +177,9 @@
           seedTemplates: function (arr) { post('seedTemplates', { arr: arr }); return r; },
           addTemplate: function (t) { post('addTemplate', { t: t }); return r; },
           updateTemplate: function (id, t) { post('updateTemplate', { id: id, t: t }); return r; },
-          deleteTemplate: function (id) { post('deleteTemplate', { id: id }); return r; }
+          deleteTemplate: function (id) { post('deleteTemplate', { id: id }); return r; },
+          getFeriados: function () { post('getFeriados', {}); return r; },
+          saveFeriados: function (data) { post('saveFeriados', { data: data }); return r; }
         };
         return r;
       }
@@ -81,30 +202,8 @@
     const RESPONSABLES = TAX.responsables || [];
     const ESTADOS = TAX.estados || ['Planificado', 'En diseño', 'Listo', 'Publicado'];
     const APROBADOS = TAX.aprobados || ['Aprobado', 'Observado', 'Rechazado'];
-    const FERIADOS = window.INITIAL_FERIADOS || [];
     const TEMPLATES = window.INITIAL_TEMPLATES || [];
     const BACKLOG = window.INITIAL_BACKLOG || [];
-    // Feriados movibles (Semana Santa / Carnaval) calculados por año
-    function pascua(y) {
-      const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4,
-        f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
-        i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, mm = Math.floor((a + 11 * h + 22 * l) / 451),
-        month = Math.floor((h + l - 7 * mm + 114) / 31), day = ((h + l - 7 * mm + 114) % 31) + 1;
-      return new Date(y, month - 1, day);
-    }
-    function mdOffset(base, delta) {
-      const d = new Date(base.getTime()); d.setDate(d.getDate() + delta);
-      return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    }
-    function feriadosMovibles(year) {
-      const p = pascua(year);
-      return [
-        { md: mdOffset(p, -48), nombre: 'Carnaval (lunes)', paises: ['ARG', 'URU'] },
-        { md: mdOffset(p, -47), nombre: 'Carnaval (martes)', paises: ['ARG', 'URU'] },
-        { md: mdOffset(p, -3), nombre: 'Jueves Santo', paises: ['ARG', 'COL', 'MX', 'URU'] },
-        { md: mdOffset(p, -2), nombre: 'Viernes Santo', paises: ['ARG', 'COL', 'MX', 'CH', 'URU'] },
-      ];
-    }
     const CANAL_COLOR = { 'Mail': '#0A66C2', 'Slack': '#9B6DFF', 'PeopleForce': '#E879F9', 'General': '#8A8F98' };
     const AMBAS_COLOR = '#22D3EE';
     function canalColor(canal) {
@@ -125,6 +224,60 @@
     const APROBADO_COLOR = { 'Aprobado': '#3DDC84', 'Observado': '#EF9F27', 'Rechazado': C.danger };
     const MONTH_NAMES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
     const DOW = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+    // ── Feriados: base por año + cambios editables (fecha, nombre, países, tipo, comentario) ──
+    const FER_TIPOS = ['Feriado', 'No laborable', 'Informativo'];
+    const FER_TIPO_COLOR = { 'Feriado': '#EF9F27', 'No laborable': '#FB7C3C', 'Informativo': '#8A8F98' };
+    const FER_LS = 'nubiral_feriados_v2';
+    const PAIS_NOMBRE = { ARG: 'Argentina', COL: 'Colombia', MX: 'México', CH: 'Chile', URU: 'Uruguay', Global: 'Todos los países' };
+    const DOW_LARGO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    function lsGet(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    function parseDS(ds) { const p = String(ds).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+    function diaSemana(ds) { return DOW_LARGO[parseDS(ds).getDay()]; }
+    function esFinDeSemana(ds) { const g = parseDS(ds).getDay(); return g === 0 || g === 6; }
+    function fechaCorta(ds) { const d = parseDS(ds); return d.getDate() + ' ' + MONTH_NAMES[d.getMonth()].slice(0, 3).toLowerCase(); }
+    function slugFer(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9áéíóúñ]+/g, '-').replace(/^-|-$/g, ''); }
+    function feriadosBase(year) {
+      const data = (window.FERIADOS_DATA || {})[year];
+      if (!data) return [];
+      return data.map(f => ({ ...f, id: year + '|' + f.fecha.slice(5) + '|' + slugFer(f.nombre) + '|' + f.paises.join('').toLowerCase(), base: true }));
+    }
+    function feriadosDelAnio(year, ov) {
+      const o = (ov && ov[year]) || {};
+      const edits = o.edits || {}, removed = o.removed || [], custom = o.custom || [];
+      const base = feriadosBase(year).filter(f => removed.indexOf(f.id) < 0)
+        .map(f => edits[f.id] ? { ...f, ...edits[f.id], id: f.id, base: true, editado: true, orig: f } : f);
+      const extra = custom.map(c => ({ tipo: 'Feriado', nota: '', paises: [], ...c, custom: true }));
+      return base.concat(extra).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.nombre.localeCompare(b.nombre));
+    }
+    function feriadosOcultos(year, ov) {
+      const removed = (((ov && ov[year]) || {}).removed) || [];
+      return feriadosBase(year).filter(f => removed.indexOf(f.id) >= 0);
+    }
+    // Lista plana de todos los años cargados, con los cambios aplicados (para sincronizar con la base / Slack)
+    function feriadosEfectivos(ov) {
+      const out = [];
+      Object.keys(window.FERIADOS_DATA || {}).concat(Object.keys(ov || {})).filter((y, i, a) => a.indexOf(y) === i).sort().forEach(y => {
+        feriadosDelAnio(parseInt(y, 10), ov).forEach(f => out.push({ fecha: f.fecha, nombre: f.nombre, paises: f.paises, tipo: f.tipo, nota: f.nota || '' }));
+      });
+      return out;
+    }
+    function feriadoVisible(f, paisesSel) {
+      if (!paisesSel || !paisesSel.length) return true;
+      const ps = asArr(f.paises);
+      return ps.indexOf('Global') >= 0 || ps.some(p => paisesSel.indexOf(p) >= 0);
+    }
+    function feriadoTitle(f) {
+      return f.nombre + ' · ' + asArr(f.paises).join('/') + (f.tipo && f.tipo !== 'Feriado' ? ' · ' + f.tipo : '') + (f.nota ? '\n' + f.nota : '');
+    }
+    // Histórico "efectivo" para un año: lo realmente cargado el año anterior + el plan histórico original que no se repita
+    function historicoEfectivo(items, year) {
+      const norm = s => (s || '').toLowerCase().trim();
+      const prev = (items || []).filter(it => it.fecha && it.fecha.slice(0, 4) === String(year - 1))
+        .map(it => ({ md: it.fecha.slice(5), anio: year - 1, tipo: it.tipo, titulo: it.titulo, objetivo: it.objetivo, canal: it.canal, audiencia: it.audiencia, responsable: it.responsable }));
+      const vistos = {}; prev.forEach(h => { vistos[norm(h.titulo)] = true; });
+      return prev.concat((window.INITIAL_HISTORICO || []).filter(h => !vistos[norm(h.titulo)]));
+    }
 
     const INP = { width: '100%', padding: '9px 12px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.card2, color: C.text, fontSize: 13, outline: 'none' };
     const LBL = { display: 'block', fontSize: 10, fontWeight: 800, color: C.muted, textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 };
@@ -163,16 +316,16 @@
       return apertura + '\n\n' + medio + '\n\n[Completá acá el detalle: fechas, links, a quién aplica…]\n\n' + cierre + ref;
     }
 
-    function ChipMulti({ opciones, valor, onChange, disabled }) {
+    function ChipMulti({ opciones, valor, onChange, disabled, small, title }) {
       const sel = asArr(valor);
       const toggle = o => { if (disabled) return; onChange(sel.indexOf(o) >= 0 ? sel.filter(x => x !== o) : [...sel, o]); };
       return (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: small ? 4 : 6 }}>
           {opciones.map(o => {
             const on = sel.indexOf(o) >= 0;
             return (
-              <button key={o} type="button" disabled={disabled} onClick={() => toggle(o)}
-                style={{ padding: '5px 11px', borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: disabled ? 'default' : 'pointer',
+              <button key={o} type="button" disabled={disabled} onClick={() => toggle(o)} title={title ? title(o) : undefined}
+                style={{ padding: small ? '3px 9px' : '5px 11px', borderRadius: 999, fontSize: small ? 11 : 12, fontWeight: 700, cursor: disabled ? 'default' : 'pointer',
                   border: `1px solid ${on ? C.accent : C.border}`, background: on ? C.accent : 'transparent', color: on ? '#0D0D0D' : C.subtle }}>
                 {o}
               </button>
@@ -182,8 +335,70 @@
       );
     }
 
+    // ── Sección desplegable (recuerda si quedó abierta o cerrada) ─────────────
+    function Acordeon({ id, titulo, badge, defaultOpen, children }) {
+      const [open, setOpen] = useState(() => { const v = lsGet('nubiral_acc_' + id, null); return v === null ? !!defaultOpen : !!v; });
+      const toggle = () => setOpen(o => { lsSet('nubiral_acc_' + id, !o); return !o; });
+      return (
+        <div style={{ ...CARD, padding: 0, overflow: 'hidden' }}>
+          <button type="button" onClick={toggle} aria-expanded={open}
+            style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', background: 'transparent', border: 'none', color: C.text, cursor: 'pointer', textAlign: 'left' }}>
+            <span style={{ fontSize: 13, fontWeight: 800 }}>{titulo}</span>
+            {badge != null && badge !== '' && <span style={{ fontSize: 10, fontWeight: 800, color: '#0D0D0D', background: C.accent, borderRadius: 999, padding: '2px 8px' }}>{badge}</span>}
+            <span style={{ marginLeft: 'auto', color: C.muted, fontSize: 10, transition: 'transform .15s', transform: open ? 'rotate(180deg)' : 'none' }}>▼</span>
+          </button>
+          {open && <div style={{ padding: '12px 14px 14px', borderTop: `1px solid ${C.border}` }}>{children}</div>}
+        </div>
+      );
+    }
+
+    // ── Modal de feriado (crear / editar / restaurar / ocultar) ───────────────
+    function FeriadoModal({ f, year, fechaInicial, onClose, onSave, onDelete, onReset, flash }) {
+      const nuevo = !f;
+      const [d, setD] = useState({
+        fecha: f ? f.fecha : (fechaInicial || (year + '-01-01')), nombre: f ? f.nombre : '', paises: f ? asArr(f.paises) : [],
+        tipo: f ? (f.tipo || 'Feriado') : 'Feriado', nota: f ? (f.nota || '') : '',
+      });
+      const set = (k, v) => setD(p => ({ ...p, [k]: v }));
+      const guardar = () => {
+        if (!d.nombre.trim()) { flash('Ponele un nombre al feriado.'); return; }
+        if (!d.paises.length) { flash('Elegí al menos un país.'); return; }
+        if (!d.fecha || d.fecha.slice(0, 4) !== String(year)) { flash('La fecha tiene que estar dentro de ' + year + '.'); return; }
+        onSave({ fecha: d.fecha, nombre: d.nombre.trim(), paises: d.paises, tipo: d.tipo, nota: d.nota.trim() });
+        onClose();
+      };
+      const origen = f && f.orig;
+      return (
+        <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1200, padding: 16 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: C.card, borderRadius: 18, padding: '22px 24px', width: '100%', maxWidth: 480, border: `1px solid ${C.border}`, borderTop: `3px solid ${FER_TIPO_COLOR[d.tipo] || C.accent}`, maxHeight: '90vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 13 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ fontSize: 16, fontWeight: 900 }}>{nuevo ? 'Agregar feriado' : 'Editar feriado'} · {year}</div>
+              <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: C.muted }}>✕</button>
+            </div>
+            {origen && <div style={{ fontSize: 11, color: C.muted }}>Original: {diaSemana(origen.fecha)} {fechaCorta(origen.fecha)} · {origen.nombre}</div>}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div><label style={LBL}>Fecha</label><input type="date" min={year + '-01-01'} max={year + '-12-31'} value={d.fecha} onChange={e => set('fecha', e.target.value)} style={INP} />
+                {d.fecha && d.fecha.length === 10 && <div style={{ fontSize: 10, color: esFinDeSemana(d.fecha) ? '#EF9F27' : C.muted, marginTop: 4 }}>{diaSemana(d.fecha)}{esFinDeSemana(d.fecha) ? ' · fin de semana' : ''}</div>}
+              </div>
+              <div><label style={LBL}>Tipo</label>
+                <select value={d.tipo} onChange={e => set('tipo', e.target.value)} style={INP}>{FER_TIPOS.map(t => <option key={t} value={t}>{t}</option>)}</select>
+              </div>
+            </div>
+            <div><label style={LBL}>Nombre</label><input value={d.nombre} onChange={e => set('nombre', e.target.value)} placeholder="Ej: Día de la Independencia" style={INP} /></div>
+            <div><label style={LBL}>Países</label><ChipMulti opciones={PAISES} valor={d.paises} onChange={v => set('paises', v)} title={p => PAIS_NOMBRE[p] || p} /></div>
+            <div><label style={LBL}>Comentario (opcional)</label><textarea value={d.nota} onChange={e => set('nota', e.target.value)} rows={3} placeholder="Ej: se traslada al lunes, confirmar con el decreto, aplica solo a la oficina…" style={{ ...INP, resize: 'vertical', lineHeight: 1.5 }} /></div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button onClick={guardar} style={{ flex: 1, minWidth: 140, padding: 11, borderRadius: 10, border: 'none', background: C.accent, color: '#0D0D0D', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>{nuevo ? 'Agregar' : 'Guardar'}</button>
+              {!nuevo && f.editado && <button onClick={() => { onReset(); onClose(); }} style={{ padding: '11px 14px', borderRadius: 10, border: `1px solid ${C.border}`, background: 'transparent', color: C.subtle, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>↺ Restaurar original</button>}
+              {!nuevo && <button onClick={() => { if (confirm(f.custom ? '¿Eliminar este feriado?' : '¿Ocultar este feriado? Lo podés recuperar desde "Ocultos".')) { onDelete(); onClose(); } }} style={{ padding: '11px 14px', borderRadius: 10, border: `1px solid ${C.danger}66`, background: 'transparent', color: C.danger, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{f.custom ? 'Eliminar' : 'Ocultar'}</button>}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     // ── Modal de comunicado (crear/editar/replicar) ───────────────────────────
-    function ItemModal({ item, prefillDate, replicarDe, isAdmin, onClose, onSaved, onDeleted, flash }) {
+    function ItemModal({ item, prefillDate, replicarDe, isAdmin, ferOv, onClose, onSaved, onDeleted, flash }) {
       const editing = !!(item && item.id);
       const base = replicarDe || item || {};
       const [f, setF] = useState(() => Object.assign({
@@ -206,6 +421,13 @@
           .sugerirCopy({ tipo: f.tipo, titulo: f.titulo, objetivo: f.objetivo, canal: asArr(f.canal).join(', '), audiencia: asArr(f.audiencia).join(', ') });
       };
       const readOnly = !isAdmin;
+      // Aviso si la fecha elegida cae en feriado de los países de la audiencia o en fin de semana
+      const ferDia = useMemo(() => {
+        if (!f.fecha || f.fecha.length < 10) return [];
+        const aud = asArr(f.audiencia).filter(p => p !== 'Global');
+        return feriadosDelAnio(parseInt(f.fecha.slice(0, 4), 10), ferOv).filter(x => x.fecha === f.fecha && (aud.length === 0 || asArr(x.paises).indexOf('Global') >= 0 || asArr(x.paises).some(p => aud.indexOf(p) >= 0)));
+      }, [f.fecha, f.audiencia, ferOv]);
+      const esFinde = !!(f.fecha && f.fecha.length === 10 && esFinDeSemana(f.fecha));
 
       const guardar = () => {
         if (!f.titulo.trim()) { flash('Ponele un título.'); return; }
@@ -247,6 +469,10 @@
                 </select>
               </div>
             </div>
+            {(ferDia.length > 0 || esFinde) && <div style={{ fontSize: 12, color: '#EF9F27', background: 'rgba(239,159,39,.08)', border: '1px solid rgba(239,159,39,.35)', borderRadius: 8, padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 3 }}>
+              {ferDia.map((x, i) => <div key={i}>⚠ Ese día es {x.tipo === 'Feriado' ? 'feriado' : x.tipo.toLowerCase()} en <b>{asArr(x.paises).join('/')}</b>: {x.nombre}</div>)}
+              {esFinde && <div>⚠ Ese día cae {diaSemana(f.fecha)} (fin de semana).</div>}
+            </div>}
 
             <div><label style={LBL}>Acción / Tema</label><input disabled={readOnly} value={f.titulo} onChange={e => set('titulo', e.target.value)} placeholder="Título breve del comunicado" style={INP} /></div>
 
@@ -344,47 +570,64 @@
     }
 
     // ── Calendario (con capa histórica + feriados) ────────────────────────────
-    function Calendario({ items, historico, isAdmin, onOpen, onReplicar, flash }) {
+    function Calendario({ items, isAdmin, ferOv, onOpen, onReplicar, onEditFeriado, onNuevoFeriado, flash, children }) {
       const hoy = new Date();
       const [year, setYear] = useState(hoy.getFullYear());
       const [month, setMonth] = useState(hoy.getMonth());
       const [verHist, setVerHist] = useState(true);
+      const [paisesSel, setPaisesSel] = useState(() => lsGet('nubiral_fer_paises', []));
+      const cambiarPaises = v => { setPaisesSel(v); lsSet('nubiral_fer_paises', v); };
       const weeks = useMemo(() => getWeeks(year, month), [year, month]);
       const byDate = useMemo(() => {
         const m = {};
         items.forEach(it => { (m[it.fecha] = m[it.fecha] || []).push(it); });
         return m;
       }, [items]);
+      // Capa histórica: lo cargado el año anterior + el plan original que no se repita
+      const histEf = useMemo(() => historicoEfectivo(items, year), [items, year]);
       const histByMd = useMemo(() => {
         const m = {};
-        (historico || []).forEach(h => { if (h.md) (m[h.md] = m[h.md] || []).push(h); });
+        histEf.forEach(h => { if (h.md) (m[h.md] = m[h.md] || []).push(h); });
         return m;
-      }, [historico]);
-      const ferByMd = useMemo(() => {
+      }, [histEf]);
+      const ferAnio = useMemo(() => feriadosDelAnio(year, ferOv), [year, ferOv]);
+      const ferByDs = useMemo(() => {
         const m = {};
-        FERIADOS.concat(feriadosMovibles(year)).forEach(f => { if (f.md) (m[f.md] = m[f.md] || []).push(f); });
+        ferAnio.filter(f => feriadoVisible(f, paisesSel)).forEach(f => { (m[f.fecha] = m[f.fecha] || []).push(f); });
         return m;
-      }, [year]);
+      }, [ferAnio, paisesSel]);
+      // "Ya replicado" solo cuenta lo cargado en el año que se está mirando
       const yaHecho = useMemo(() => {
         const s = {};
-        items.forEach(it => { if (it.fecha && it.fecha.length >= 10) s[it.fecha.slice(5) + '|' + (it.titulo || '').toLowerCase().trim()] = true; });
+        items.forEach(it => { if (it.fecha && it.fecha.length >= 10 && it.fecha.slice(0, 4) === String(year)) s[it.fecha.slice(5) + '|' + (it.titulo || '').toLowerCase().trim()] = true; });
         return s;
-      }, [items]);
+      }, [items, year]);
       const cambiarMes = delta => {
         let m = month + delta, y = year;
         if (m < 0) { m = 11; y--; } else if (m > 11) { m = 0; y++; }
         setMonth(m); setYear(y);
       };
+      const irHoy = () => { setMonth(hoy.getMonth()); setYear(hoy.getFullYear()); };
+      const esHoyVisible = year === hoy.getFullYear() && month === hoy.getMonth();
+      const ferMes = ferAnio.filter(f => parseDS(f.fecha).getMonth() === month && feriadoVisible(f, paisesSel));
+      const NAVB = { padding: '6px 12px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.card, color: C.text, cursor: 'pointer' };
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button onClick={() => cambiarMes(-1)} style={{ padding: '6px 12px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.card, color: C.text, cursor: 'pointer' }}>‹</button>
-            <div style={{ fontWeight: 800, fontSize: 15 }}>{MONTH_NAMES[month]} {year}</div>
-            <button onClick={() => cambiarMes(1)} style={{ padding: '6px 12px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.card, color: C.text, cursor: 'pointer' }}>›</button>
-            <label style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: C.subtle, cursor: 'pointer', userSelect: 'none' }}>
-              <input type="checkbox" checked={verHist} onChange={e => setVerHist(e.target.checked)} />
-              Mostrar histórico (año pasado)
-            </label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <button onClick={() => cambiarMes(-1)} style={NAVB} aria-label="Mes anterior">‹</button>
+            <div style={{ fontWeight: 800, fontSize: 15, minWidth: 130, textAlign: 'center' }}>{MONTH_NAMES[month]} {year}</div>
+            <button onClick={() => cambiarMes(1)} style={NAVB} aria-label="Mes siguiente">›</button>
+            {!esHoyVisible && <button onClick={irHoy} style={{ ...NAVB, fontSize: 12, fontWeight: 700, color: C.accent }}>Hoy</button>}
+            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }} title="Sin selección se muestran los feriados de todos los países">
+                <span style={{ fontSize: 10, fontWeight: 800, color: C.muted, textTransform: 'uppercase', letterSpacing: '.05em' }}>Feriados</span>
+                <ChipMulti small opciones={PAISES.filter(p => p !== 'Global')} valor={paisesSel} onChange={cambiarPaises} title={p => PAIS_NOMBRE[p]} />
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: C.subtle, cursor: 'pointer', userSelect: 'none' }}>
+                <input type="checkbox" checked={verHist} onChange={e => setVerHist(e.target.checked)} />
+                Histórico (año pasado)
+              </label>
+            </div>
           </div>
           <div style={{ overflowX: 'auto', margin: '0 -2px', paddingBottom: 4 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(94px, 1fr))', gap: 6, minWidth: 680 }}>
@@ -395,19 +638,24 @@
               const md = ds.slice(5);
               const list = byDate[ds] || [];
               const hist = verHist ? (histByMd[md] || []) : [];
-              const fers = ferByMd[md] || [];
+              const fers = ferByDs[ds] || [];
               const isToday = ds === toDS(hoy);
+              const finde = di >= 5;
               return (
                 <div key={ds} onClick={() => isAdmin && onOpen(null, ds)}
-                  style={{ height: 126, background: C.card, border: `1px solid ${isToday ? C.accent : C.border}`, borderRadius: 8, padding: 6, cursor: isAdmin ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', gap: 3, overflow: 'hidden' }}>
-                  <div style={{ fontSize: 10, color: isToday ? C.accent : C.muted, fontWeight: 800 }}>{day.getDate()}</div>
-                  {fers.map((fe, fi) => (
-                    <div key={'f' + fi} title={fe.nombre}
-                      style={{ fontSize: 8.5, fontWeight: 800, color: '#EF9F27', background: 'rgba(239,159,39,.12)', borderLeft: '2px solid #EF9F27', borderRadius: 3, padding: '1px 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      🏳 {(fe.paises || []).join('/') || '—'} · {fe.nombre}
-                    </div>
-                  ))}
-                  {list.slice(0, 3).map(it => {
+                  style={{ height: 126, background: fers.length ? 'rgba(239,159,39,.045)' : (finde ? '#121212' : C.card), border: `1px solid ${isToday ? C.accent : C.border}`, borderRadius: 8, padding: 6, cursor: isAdmin ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', gap: 3, overflow: 'hidden' }}>
+                  <div style={{ fontSize: 10, color: isToday ? C.accent : (fers.length ? '#EF9F27' : C.muted), fontWeight: 800 }}>{day.getDate()}</div>
+                  {fers.slice(0, 2).map((fe, fi) => {
+                    const fc = FER_TIPO_COLOR[fe.tipo] || '#EF9F27';
+                    return (
+                      <div key={'f' + fi} title={feriadoTitle(fe)} onClick={e => { e.stopPropagation(); onEditFeriado(fe, year); }}
+                        style={{ fontSize: 8.5, fontWeight: 800, color: fc, background: fc + '1F', borderLeft: `2px solid ${fc}`, borderRadius: 3, padding: '1px 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }}>
+                        {(fe.paises || []).join('/') || '—'} · {fe.nombre}
+                      </div>
+                    );
+                  })}
+                  {fers.length > 2 && <div style={{ fontSize: 9, color: '#EF9F27' }} title={fers.slice(2).map(feriadoTitle).join('\n\n')}>+{fers.length - 2} feriado(s)</div>}
+                  {list.slice(0, fers.length > 1 ? 2 : 3).map(it => {
                     const cc = canalColor(it.canal);
                     return (
                     <div key={it.id} onClick={e => { e.stopPropagation(); onOpen(it); }}
@@ -416,7 +664,7 @@
                       {it.titulo || '(sin título)'}
                     </div>
                   ); })}
-                  {list.length > 3 && <div style={{ fontSize: 9, color: C.muted }}>+{list.length - 3} más</div>}
+                  {list.length > (fers.length > 1 ? 2 : 3) && <div style={{ fontSize: 9, color: C.muted }}>+{list.length - (fers.length > 1 ? 2 : 3)} más</div>}
                   {hist.slice(0, 2).map((h, hi) => {
                     const hecho = yaHecho[md + '|' + (h.titulo || '').toLowerCase().trim()];
                     return (
@@ -435,21 +683,53 @@
             }))}
           </div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 10, color: C.muted, marginTop: 4, borderTop: `1px solid ${C.border}`, paddingTop: 8 }}>
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-              <b style={{ color: C.subtle }}>Color por canal:</b>
-              <span style={{ color: CANAL_COLOR.Mail }}>■ Mail</span>
-              <span style={{ color: CANAL_COLOR.Slack }}>■ Slack</span>
-              <span style={{ color: AMBAS_COLOR }}>■ Mail + Slack</span>
-              <span style={{ color: CANAL_COLOR.PeopleForce }}>■ PeopleForce</span>
-              <span style={{ color: CANAL_COLOR.General }}>■ General</span>
-            </div>
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-              <b style={{ color: C.subtle }}>Estado (borde izq.):</b>
-              {ESTADOS.map(e => <span key={e} style={{ color: ESTADO_COLOR[e], fontWeight: 700 }}>▏{e}</span>)}
-              <span style={{ border: `1px dashed ${C.border}`, borderRadius: 4, padding: '1px 6px' }}>↻ histórico</span>
-              <span style={{ color: '#EF9F27' }}>🏳 feriado</span>
-            </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 6 }}>
+            <Acordeon id="fer-mes" titulo={'🏳 Feriados de ' + MONTH_NAMES[month] + ' ' + year} badge={ferMes.length} defaultOpen={true}>
+              {ferMes.length === 0
+                ? <div style={{ fontSize: 12, color: C.muted }}>{ferAnio.length === 0 ? 'Todavía no hay feriados cargados para ' + year + '.' : 'No hay feriados este mes' + (paisesSel.length ? ' para los países elegidos.' : '.')}</div>
+                : <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {ferMes.map((f, i) => {
+                      const fc = FER_TIPO_COLOR[f.tipo] || '#EF9F27';
+                      return (
+                        <div key={f.id || i} onClick={() => isAdmin && onEditFeriado(f, year)} title={isAdmin ? 'Click para editar' : ''}
+                          style={{ display: 'flex', gap: 12, alignItems: 'baseline', padding: '7px 10px', borderRadius: 8, background: C.card2, borderLeft: `3px solid ${fc}`, cursor: isAdmin ? 'pointer' : 'default', flexWrap: 'wrap' }}>
+                          <div style={{ width: 92, flexShrink: 0, fontSize: 11, fontWeight: 800, color: esFinDeSemana(f.fecha) ? C.muted : C.text }}>{diaSemana(f.fecha).slice(0, 3)} {parseDS(f.fecha).getDate()}</div>
+                          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700 }}>{f.nombre}{f.tipo !== 'Feriado' && <span style={{ marginLeft: 8, fontSize: 9, fontWeight: 800, color: fc, border: `1px solid ${fc}66`, borderRadius: 999, padding: '1px 7px' }}>{f.tipo}</span>}{f.editado && <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 800, color: C.accent }}>editado</span>}</div>
+                            {f.nota && <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{f.nota}</div>}
+                          </div>
+                          <div style={{ fontSize: 11, fontWeight: 800, color: C.subtle }}>{asArr(f.paises).join(' · ')}</div>
+                        </div>
+                      );
+                    })}
+                  </div>}
+              {isAdmin && <button onClick={() => onNuevoFeriado(year, year + '-' + String(month + 1).padStart(2, '0') + '-01')} style={{ marginTop: 10, fontSize: 11, fontWeight: 700, color: C.accent, background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 7, padding: '5px 10px', cursor: 'pointer' }}>➕ Agregar feriado</button>}
+            </Acordeon>
+
+            {children}
+
+            <Acordeon id="leyenda" titulo="🎨 Referencias y colores" defaultOpen={false}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 11, color: C.muted }}>
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <b style={{ color: C.subtle }}>Color por canal:</b>
+                  <span style={{ color: CANAL_COLOR.Mail }}>■ Mail</span>
+                  <span style={{ color: CANAL_COLOR.Slack }}>■ Slack</span>
+                  <span style={{ color: AMBAS_COLOR }}>■ Mail + Slack</span>
+                  <span style={{ color: CANAL_COLOR.PeopleForce }}>■ PeopleForce</span>
+                  <span style={{ color: CANAL_COLOR.General }}>■ General</span>
+                </div>
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <b style={{ color: C.subtle }}>Estado (borde izq.):</b>
+                  {ESTADOS.map(e => <span key={e} style={{ color: ESTADO_COLOR[e], fontWeight: 700 }}>▏{e}</span>)}
+                </div>
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <b style={{ color: C.subtle }}>Otros:</b>
+                  <span style={{ border: `1px dashed ${C.border}`, borderRadius: 4, padding: '1px 6px' }}>↻ histórico (click para replicar)</span>
+                  {FER_TIPOS.map(t => <span key={t} style={{ color: FER_TIPO_COLOR[t], fontWeight: 700 }}>▏{t}</span>)}
+                </div>
+              </div>
+            </Acordeon>
           </div>
         </div>
       );
@@ -476,9 +756,14 @@
         </div>
       );
     }
-    function Metricas({ items, historico }) {
+    function Metricas({ items }) {
       const hoy = new Date();
-      const year = hoy.getFullYear();
+      const [year, setYear] = useState(hoy.getFullYear());
+      const anios = useMemo(() => {
+        const s = {}; s[hoy.getFullYear()] = true; s[hoy.getFullYear() + 1] = true;
+        items.forEach(it => { if (it.fecha && it.fecha.length >= 10) s[it.fecha.slice(0, 4)] = true; });
+        return Object.keys(s).map(Number).sort();
+      }, [items]);
       const [modo, setModo] = useState('anio');
       const [mes, setMes] = useState(hoy.getMonth());
       const [trim, setTrim] = useState(Math.floor(hoy.getMonth() / 3));
@@ -496,7 +781,7 @@
       const norm = s => (s || '').toLowerCase().trim();
       const hechoSet = {};
       items.forEach(i => { if (i.fecha && i.fecha.slice(0, 4) === String(year)) hechoSet[norm(i.titulo)] = true; });
-      const plan = (historico || []);
+      const plan = historicoEfectivo(items, year);
       const cumplidos = plan.filter(h => hechoSet[norm(h.titulo)]).length;
       const pct = plan.length ? Math.round(cumplidos * 100 / plan.length) : 0;
       const SEL = { ...INP, maxWidth: 180, fontSize: 12 };
@@ -504,6 +789,7 @@
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <select value={year} onChange={e => setYear(parseInt(e.target.value, 10))} style={{ ...SEL, maxWidth: 100 }}>{anios.map(a => <option key={a} value={a}>{a}</option>)}</select>
             <select value={modo} onChange={e => setModo(e.target.value)} style={SEL}>
               <option value="anio">Todo el año</option>
               <option value="trimestre">Por trimestre</option>
@@ -521,7 +807,7 @@
             <div style={{ ...CARD, display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', color: C.muted }}>Cumplimiento del plan (histórico)</div>
               <div style={{ fontSize: 30, fontWeight: 900, color: pct >= 66 ? '#3DDC84' : pct >= 33 ? '#EF9F27' : C.danger }}>{pct}%</div>
-              <div style={{ fontSize: 10, color: C.muted }}>{cumplidos} de {plan.length} del plano histórico ya agendados este año</div>
+              <div style={{ fontSize: 10, color: C.muted }}>{cumplidos} de {plan.length} del plan de referencia (año anterior) ya agendados en {year}</div>
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14 }}>
@@ -725,53 +1011,69 @@
 
     // ── En radar: comunicados sin fecha / TBD ─────────────────────────────────
     function RadarPanel({ items, isAdmin, onOpen, onCargar }) {
-      const [open, setOpen] = useState(true);
       const sinFecha = items.filter(it => !it.fecha);
       const total = sinFecha.length + BACKLOG.length;
+      const [tab, setTab] = useState(sinFecha.length ? 'sin' : 'plan');
+      const [ftipo, setFtipo] = useState('');
+      const tiposPlan = useMemo(() => Array.from(new Set(BACKLOG.map(b => b.tipo).filter(Boolean))).sort(), []);
+      const plan = BACKLOG.filter(b => !ftipo || b.tipo === ftipo);
+      const grupos = useMemo(() => {
+        const g = {};
+        plan.forEach(b => { (g[b.tipo || 'Otro'] = g[b.tipo || 'Otro'] || []).push(b); });
+        return Object.keys(g).sort().map(k => [k, g[k]]);
+      }, [ftipo]);
+      const TAB = on => ({ padding: '6px 12px', borderRadius: 8, border: 'none', background: on ? C.accent : C.card2, color: on ? '#0D0D0D' : C.muted, fontSize: 11, fontWeight: 800, cursor: 'pointer' });
       return (
-        <div style={{ ...CARD, marginTop: 4 }}>
-          <div onClick={() => setOpen(o => !o)} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-            <span style={{ fontSize: 13, fontWeight: 900 }}>📌 En radar · sin fecha</span>
-            <span style={{ fontSize: 11, color: C.muted }}>{total} para agendar</span>
-            <span style={{ marginLeft: 'auto', color: C.muted, fontSize: 12 }}>{open ? '▲' : '▼'}</span>
-          </div>
-          {open && <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 12 }}>
-            {sinFecha.length > 0 && <div>
-              <div style={{ fontSize: 10, fontWeight: 800, color: C.subtle, textTransform: 'uppercase', marginBottom: 6 }}>Cargados sin fecha</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {sinFecha.map(it => {
-                  const cc = canalColor(it.canal);
-                  return <button key={it.id} onClick={() => isAdmin && onOpen(it)} style={{ textAlign: 'left', fontSize: 11, fontWeight: 700, color: cc, background: cc + '1A', border: `1px solid ${cc}44`, borderLeft: `3px solid ${ESTADO_COLOR[it.estado] || C.muted}`, borderRadius: 7, padding: '6px 10px', cursor: isAdmin ? 'pointer' : 'default' }}>
-                    {it.titulo || '(sin título)'} <span style={{ color: C.muted, fontWeight: 500 }}>· {it.tipo}</span>
-                  </button>;
-                })}
-              </div>
-            </div>}
-            <div>
-              <div style={{ fontSize: 10, fontWeight: 800, color: C.subtle, textTransform: 'uppercase', marginBottom: 6 }}>Del plan (recurrentes / TBD) — {BACKLOG.length}</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {BACKLOG.map((b, i) => {
-                  const cc = canalColor(b.canal);
-                  return <button key={i} title={isAdmin ? 'Click para agendar' : ''} onClick={() => isAdmin && onCargar(b, '')} style={{ textAlign: 'left', fontSize: 11, fontWeight: 700, color: C.subtle, background: 'transparent', border: `1px dashed ${C.border}`, borderRadius: 7, padding: '6px 10px', cursor: isAdmin ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 260 }}>
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>{b.titulo}</span>
-                    <span style={{ fontSize: 9, fontWeight: 600, color: C.muted }}>{b.tipo} · {b.nota}{asArr(b.canal).length ? ' · ' : ''}<span style={{ color: cc }}>{canalLabel(b.canal) !== '—' ? canalLabel(b.canal) : ''}</span></span>
-                  </button>;
-                })}
-              </div>
+        <Acordeon id="radar" titulo="📌 En radar · sin fecha" badge={total} defaultOpen={false}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button onClick={() => setTab('sin')} style={TAB(tab === 'sin')}>Cargados sin fecha · {sinFecha.length}</button>
+              <button onClick={() => setTab('plan')} style={TAB(tab === 'plan')}>Del plan (recurrentes / TBD) · {BACKLOG.length}</button>
+              {tab === 'plan' && <select value={ftipo} onChange={e => setFtipo(e.target.value)} style={{ ...INP, maxWidth: 190, fontSize: 11, padding: '6px 10px' }}>
+                <option value="">Todos los tipos</option>{tiposPlan.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>}
+              {isAdmin && <span style={{ fontSize: 10, color: C.muted, marginLeft: 'auto' }}>Click en uno para agendarlo</span>}
             </div>
-          </div>}
-        </div>
+            {tab === 'sin' && (sinFecha.length === 0
+              ? <div style={{ fontSize: 12, color: C.muted }}>No hay comunicados cargados sin fecha.</div>
+              : <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {sinFecha.map(it => {
+                    const cc = canalColor(it.canal);
+                    return <button key={it.id} onClick={() => isAdmin && onOpen(it)} style={{ textAlign: 'left', fontSize: 11, fontWeight: 700, color: cc, background: cc + '1A', border: `1px solid ${cc}44`, borderLeft: `3px solid ${ESTADO_COLOR[it.estado] || C.muted}`, borderRadius: 7, padding: '6px 10px', cursor: isAdmin ? 'pointer' : 'default' }}>
+                      {it.titulo || '(sin título)'} <span style={{ color: C.muted, fontWeight: 500 }}>· {it.tipo}</span>
+                    </button>;
+                  })}
+                </div>)}
+            {tab === 'plan' && grupos.map(([tipo, lista]) => (
+              <div key={tipo}>
+                <div style={{ fontSize: 10, fontWeight: 800, color: C.subtle, textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 6 }}>{tipo} <span style={{ color: C.muted }}>· {lista.length}</span></div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 6 }}>
+                  {lista.map((b, i) => {
+                    const cc = canalColor(b.canal);
+                    return <button key={i} title={isAdmin ? 'Click para agendar' : ''} onClick={() => isAdmin && onCargar(b, '')} style={{ textAlign: 'left', fontSize: 11, fontWeight: 700, color: C.subtle, background: 'transparent', border: `1px dashed ${C.border}`, borderRadius: 7, padding: '6px 10px', cursor: isAdmin ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.titulo}</span>
+                      <span style={{ fontSize: 9, fontWeight: 600, color: C.muted }}>{b.nota}{asArr(b.canal).length ? ' · ' : ''}<span style={{ color: cc }}>{canalLabel(b.canal) !== '—' ? canalLabel(b.canal) : ''}</span></span>
+                    </button>;
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Acordeon>
       );
     }
 
     // ── Vista de lista + búsqueda + filtros + exportar ────────────────────────
     function ListaView({ items, isAdmin, onOpen }) {
       const [q, setQ] = useState('');
+      const [fanio, setFanio] = useState('');
+      const aniosLista = useMemo(() => Array.from(new Set(items.map(it => (it.fecha || '').slice(0, 4)).filter(Boolean))).sort(), [items]);
       const [ftipo, setFtipo] = useState('');
       const [fcanal, setFcanal] = useState('');
       const [festado, setFestado] = useState('');
       const filtered = items.filter(it => {
         if (ftipo && it.tipo !== ftipo) return false;
+        if (fanio && (it.fecha || '').slice(0, 4) !== fanio) return false;
         if (fcanal && asArr(it.canal).indexOf(fcanal) < 0) return false;
         if (festado && it.estado !== festado) return false;
         if (q) { const hay = (it.titulo + ' ' + it.tipo + ' ' + it.objetivo + ' ' + it.copy + ' ' + it.responsable + ' ' + asArr(it.canal).join(' ') + ' ' + asArr(it.audiencia).join(' ')).toLowerCase(); if (hay.indexOf(q.toLowerCase()) < 0) return false; }
@@ -791,6 +1093,7 @@
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar…" style={{ ...INP, maxWidth: 240, fontSize: 12 }} />
+            <select value={fanio} onChange={e => setFanio(e.target.value)} style={{ ...SEL, maxWidth: 110 }}><option value="">Todos los años</option>{aniosLista.map(a => <option key={a} value={a}>{a}</option>)}</select>
             <select value={ftipo} onChange={e => setFtipo(e.target.value)} style={SEL}><option value="">Todos los tipos</option>{TIPOS.map(t => <option key={t} value={t}>{t}</option>)}</select>
             <select value={fcanal} onChange={e => setFcanal(e.target.value)} style={SEL}><option value="">Todos los canales</option>{CANALES.map(c => <option key={c} value={c}>{c}</option>)}</select>
             <select value={festado} onChange={e => setFestado(e.target.value)} style={SEL}><option value="">Todos los estados</option>{ESTADOS.map(s => <option key={s} value={s}>{s}</option>)}</select>
@@ -821,11 +1124,123 @@
       );
     }
 
+    // ── Pestaña Feriados: calendario anual por país, editable ─────────────────
+    function FeriadosView({ ferOv, isAdmin, sync, onEditar, onNuevo, onRestaurarAnio, onRestaurarFeriado, onSincronizar }) {
+      const hoy = new Date();
+      const aniosCargados = useMemo(() => Object.keys(window.FERIADOS_DATA || {}).map(Number), []);
+      const aniosOpc = useMemo(() => {
+        const s = {}; aniosCargados.forEach(a => { s[a] = true; }); Object.keys(ferOv || {}).forEach(a => { s[a] = true; }); s[hoy.getFullYear()] = true; s[hoy.getFullYear() + 1] = true;
+        return Object.keys(s).map(Number).sort();
+      }, [ferOv]);
+      const [year, setYear] = useState(() => (hoy.getMonth() >= 9 && aniosCargados.indexOf(hoy.getFullYear() + 1) >= 0) ? hoy.getFullYear() + 1 : hoy.getFullYear());
+      const [paisesSel, setPaisesSel] = useState([]);
+      const [q, setQ] = useState('');
+      const todos = useMemo(() => feriadosDelAnio(year, ferOv), [year, ferOv]);
+      const ocultos = useMemo(() => feriadosOcultos(year, ferOv), [year, ferOv]);
+      const lista = todos.filter(f => feriadoVisible(f, paisesSel) && (!q || (f.nombre + ' ' + (f.nota || '') + ' ' + asArr(f.paises).join(' ')).toLowerCase().indexOf(q.toLowerCase()) >= 0));
+      const porMes = useMemo(() => {
+        const g = {};
+        lista.forEach(f => { const m = parseDS(f.fecha).getMonth(); (g[m] = g[m] || []).push(f); });
+        return Object.keys(g).map(Number).sort((a, b) => a - b).map(m => [m, g[m]]);
+      }, [todos, paisesSel, q]);
+      const pendientes = (window.FERIADOS_PENDIENTES || {})[year] || [];
+      const tieneCambios = !!(ferOv && ferOv[year] && ((ferOv[year].edits && Object.keys(ferOv[year].edits).length) || (ferOv[year].removed && ferOv[year].removed.length) || (ferOv[year].custom && ferOv[year].custom.length)));
+      const resumen = useMemo(() => {
+        const r = {};
+        PAISES.filter(p => p !== 'Global').forEach(p => { r[p] = todos.filter(f => f.tipo === 'Feriado' && (asArr(f.paises).indexOf(p) >= 0 || asArr(f.paises).indexOf('Global') >= 0)).length; });
+        return r;
+      }, [todos]);
+      const exportarCSV = () => {
+        const esc = v => '"' + String(v == null ? '' : (Array.isArray(v) ? v.join('; ') : v)).replace(/"/g, '""') + '"';
+        const rows = ['fecha,dia,nombre,paises,tipo,comentario'].concat(lista.map(f => [f.fecha, diaSemana(f.fecha), f.nombre, f.paises, f.tipo, f.nota].map(esc).join(',')));
+        const blob = new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = 'feriados_' + year + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+      };
+      const BTN = { padding: '7px 12px', borderRadius: 8, border: `1px solid ${C.border}`, background: 'transparent', fontSize: 12, fontWeight: 700, cursor: 'pointer' };
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <select value={year} onChange={e => setYear(parseInt(e.target.value, 10))} style={{ ...INP, maxWidth: 110, fontWeight: 800 }}>{aniosOpc.map(a => <option key={a} value={a}>{a}</option>)}</select>
+            <ChipMulti small opciones={PAISES.filter(p => p !== 'Global')} valor={paisesSel} onChange={setPaisesSel} title={p => PAIS_NOMBRE[p]} />
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar…" style={{ ...INP, maxWidth: 200, fontSize: 12 }} />
+            <span style={{ fontSize: 11, color: C.muted }}>{lista.length} fecha(s)</span>
+            <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button onClick={exportarCSV} style={{ ...BTN, color: C.accent }}>⭳ CSV</button>
+              {isAdmin && <button onClick={() => onNuevo(year, year + '-01-01')} style={{ ...BTN, background: C.accent, color: '#0D0D0D', border: 'none', fontWeight: 800 }}>➕ Agregar feriado</button>}
+            </div>
+          </div>
+
+          {todos.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {Object.keys(resumen).map(p => <div key={p} style={{ ...CARD, padding: '8px 12px', minWidth: 92 }}>
+              <div style={{ fontSize: 9, fontWeight: 800, color: C.muted, textTransform: 'uppercase' }}>{PAIS_NOMBRE[p]}</div>
+              <div style={{ fontSize: 20, fontWeight: 900, color: C.accent, lineHeight: 1.2 }}>{resumen[p]}</div>
+              <div style={{ fontSize: 9, color: C.muted }}>feriados</div>
+            </div>)}
+          </div>}
+
+          {pendientes.length > 0 && <div style={{ fontSize: 12, color: '#EF9F27', background: 'rgba(239,159,39,.08)', border: '1px solid rgba(239,159,39,.35)', borderRadius: 10, padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <b style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '.05em' }}>Por confirmar en {year}</b>
+            {pendientes.map((t, i) => <div key={i}>• {t}</div>)}
+          </div>}
+
+          {todos.length === 0 && <div style={{ ...CARD, fontSize: 12, color: C.muted }}>Todavía no hay feriados cargados para {year}. {isAdmin ? 'Podés cargarlos a mano con "Agregar feriado".' : ''}</div>}
+
+          {porMes.map(([m, fs]) => (
+            <div key={m} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ fontSize: 12, fontWeight: 900, color: C.accent, textTransform: 'uppercase', letterSpacing: '.05em', borderBottom: `1px solid ${C.border}`, paddingBottom: 5 }}>{MONTH_NAMES[m]} <span style={{ color: C.muted, fontWeight: 700 }}>· {fs.length}</span></div>
+              {fs.map(f => {
+                const fc = FER_TIPO_COLOR[f.tipo] || '#EF9F27';
+                const finde = esFinDeSemana(f.fecha);
+                return (
+                  <div key={f.id} style={{ ...CARD, padding: '9px 12px', display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', borderLeft: `3px solid ${fc}` }}>
+                    <div style={{ width: 96, flexShrink: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 800 }}>{parseDS(f.fecha).getDate()} {MONTH_NAMES[m].slice(0, 3).toLowerCase()}</div>
+                      <div style={{ fontSize: 10, color: finde ? '#EF9F27' : C.muted }}>{diaSemana(f.fecha)}{finde ? ' · finde' : ''}</div>
+                    </div>
+                    <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700 }}>{f.nombre}
+                        {f.tipo !== 'Feriado' && <span style={{ marginLeft: 8, fontSize: 9, fontWeight: 800, color: fc, border: `1px solid ${fc}66`, borderRadius: 999, padding: '1px 7px' }}>{f.tipo}</span>}
+                        {f.editado && <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 800, color: C.accent, border: `1px solid ${C.accent}66`, borderRadius: 999, padding: '1px 7px' }}>editado</span>}
+                        {f.custom && <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 800, color: '#22D3EE', border: '1px solid #22D3EE66', borderRadius: 999, padding: '1px 7px' }}>agregado</span>}
+                      </div>
+                      {f.nota && <div style={{ fontSize: 11.5, color: C.subtle, marginTop: 3, lineHeight: 1.45 }}>{f.nota}</div>}
+                      {f.editado && f.orig && f.orig.fecha !== f.fecha && <div style={{ fontSize: 10, color: C.muted, marginTop: 3 }}>Original: {diaSemana(f.orig.fecha)} {fechaCorta(f.orig.fecha)}</div>}
+                    </div>
+                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', width: 150, flexShrink: 0 }}>
+                      {asArr(f.paises).map(p => <span key={p} title={PAIS_NOMBRE[p]} style={{ fontSize: 10, fontWeight: 800, color: C.subtle, background: C.card2, border: `1px solid ${C.border}`, borderRadius: 999, padding: '2px 8px' }}>{p}</span>)}
+                    </div>
+                    {isAdmin && <button onClick={() => onEditar(f, year)} style={{ ...BTN, padding: '5px 11px', fontSize: 11, color: C.accent }}>Editar</button>}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+
+          {ocultos.length > 0 && <Acordeon id="fer-ocultos" titulo="🙈 Ocultos" badge={ocultos.length} defaultOpen={false}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {ocultos.map(f => <div key={f.id} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 12, color: C.muted, flexWrap: 'wrap' }}>
+                <span style={{ width: 70 }}>{fechaCorta(f.fecha)}</span><span style={{ flex: 1 }}>{f.nombre} · {asArr(f.paises).join('/')}</span>
+                {isAdmin && <button onClick={() => onRestaurarFeriado(year, f)} style={{ ...BTN, padding: '4px 10px', fontSize: 11, color: C.accent }}>Volver a mostrar</button>}
+              </div>)}
+            </div>
+          </Acordeon>}
+
+          {isAdmin && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', borderTop: `1px solid ${C.border}`, paddingTop: 12 }}>
+            <button onClick={onSincronizar} style={{ ...BTN, color: C.accent }}>☁ Guardar en la base</button>
+            <span style={{ fontSize: 11, color: sync === 'ok' ? '#3DDC84' : C.muted }}>
+              {sync === 'ok' ? 'Sincronizado con la base: lo ven todos y queda listo para los avisos automáticos.' : 'Hoy los cambios quedan solo en este navegador. Para compartirlos con todos falta activar la sincronización en Apps Script.'}
+            </span>
+            {tieneCambios && <button onClick={() => { if (confirm('¿Descartar todos los cambios de ' + year + ' y volver a la carga original?')) onRestaurarAnio(year); }} style={{ ...BTN, marginLeft: 'auto', color: C.danger, borderColor: C.danger + '66' }}>↺ Restaurar {year} original</button>}
+          </div>}
+        </div>
+      );
+    }
+
     // ── App ───────────────────────────────────────────────────────────────────
     function App() {
       const user = window.INITIAL_USER;
       const [items, setItems] = useState(window.INITIAL_DATA || []);
-      const historico = window.INITIAL_HISTORICO || [];
       const [templates, _setTemplates] = useState(window.__TPLS && window.__TPLS.length ? window.__TPLS : (window.INITIAL_TEMPLATES || []));
       const setTemplates = (updater) => _setTemplates(prev => { const next = typeof updater === 'function' ? updater(prev) : updater; window.INITIAL_TEMPLATES = next; return next; });
       const templatesPersisted = !!(window.__TPLS && window.__TPLS.length);
@@ -834,8 +1249,61 @@
           google.script.run.withSuccessHandler(r => { if (r && r.success && r.templates && r.templates.length) setTemplates(r.templates); }).withFailureHandler(() => {}).seedTemplates(window.INITIAL_TEMPLATES);
         }
       }, []);
-      const [view, setView] = useState('calendar');
+      const [view, setView] = useState(() => { const v = lsGet('nubiral_view', 'calendar'); return ['calendar', 'lista', 'feriados', 'metrics', 'templates', 'aprobar'].indexOf(v) >= 0 ? v : 'calendar'; });
+      const cambiarVista = v => { setView(v); lsSet('nubiral_view', v); };
       const [modal, setModal] = useState(undefined);
+      // Feriados editables: base en este archivo + cambios guardados (navegador y, si está activada, la base)
+      const [feriadoOv, setFeriadoOv] = useState(() => lsGet(FER_LS, {}));
+      const [ferSync, setFerSync] = useState('local'); // 'local' = solo este navegador | 'ok' = sincronizado
+      const [ferModal, setFerModal] = useState(undefined);
+      const dirtyFer = useRef(false);
+      const avisoFer = useRef(false);
+      const parseRemoto = r => { try { const d = typeof r.data === 'string' ? JSON.parse(r.data) : r.data; return d && d.ov ? d.ov : null; } catch (e) { return null; } };
+      useEffect(() => {
+        google.script.run.withSuccessHandler(r => {
+          if (!r || !r.success) { setFerSync('local'); return; }
+          const ov = r.data ? parseRemoto(r) : null;
+          if (ov) { setFeriadoOv(ov); lsSet(FER_LS, ov); }
+          setFerSync('ok');
+        }).withFailureHandler(() => setFerSync('local')).getFeriados();
+      }, []);
+      const subirFeriados = (ov, avisar) => {
+        const payload = JSON.stringify({ ov: ov, efectivos: feriadosEfectivos(ov), actualizado: new Date().toISOString() });
+        google.script.run.withSuccessHandler(r => {
+          if (r && r.success) { setFerSync('ok'); if (avisar) flash('Feriados guardados en la base.'); }
+          else { setFerSync('local'); if (avisar || !avisoFer.current) { avisoFer.current = true; flash('Guardado en este navegador. Falta activar la sincronización en Apps Script.'); } }
+        }).withFailureHandler(() => { setFerSync('local'); if (avisar || !avisoFer.current) { avisoFer.current = true; flash('Guardado en este navegador. No se pudo contactar la base.'); } }).saveFeriados(payload);
+      };
+      useEffect(() => {
+        if (!dirtyFer.current) return;
+        dirtyFer.current = false;
+        lsSet(FER_LS, feriadoOv);
+        if (user.isAdmin) subirFeriados(feriadoOv, false);
+      }, [feriadoOv]);
+      const editarOv = fn => { dirtyFer.current = true; setFeriadoOv(prev => fn(prev || {})); };
+      const ovAnio = (prev, year) => ({ edits: {}, removed: [], custom: [], ...(prev[year] || {}) });
+      const guardarFeriado = (year, f, data) => editarOv(prev => {
+        const o = ovAnio(prev, year);
+        if (!f) o.custom = o.custom.concat([{ id: 'c-' + Date.now().toString(36), ...data }]);
+        else if (f.custom) o.custom = o.custom.map(c => c.id === f.id ? { ...c, ...data } : c);
+        else o.edits = { ...o.edits, [f.id]: data };
+        return { ...prev, [year]: o };
+      });
+      const borrarFeriado = (year, f) => editarOv(prev => {
+        const o = ovAnio(prev, year);
+        if (f.custom) o.custom = o.custom.filter(c => c.id !== f.id);
+        else { o.removed = o.removed.concat([f.id]); const e = { ...o.edits }; delete e[f.id]; o.edits = e; }
+        return { ...prev, [year]: o };
+      });
+      const restaurarFeriado = (year, f) => editarOv(prev => {
+        const o = ovAnio(prev, year);
+        const e = { ...o.edits }; delete e[f.id]; o.edits = e; o.removed = o.removed.filter(x => x !== f.id);
+        return { ...prev, [year]: o };
+      });
+      const restaurarAnio = year => editarOv(prev => { const n = { ...prev }; delete n[year]; return n; });
+      const sincronizarAhora = () => { lsSet(FER_LS, feriadoOv); subirFeriados(feriadoOv, true); };
+      const onEditFeriado = (f, year) => { if (user.isAdmin) setFerModal({ f, year }); };
+      const onNuevoFeriado = (year, fecha) => setFerModal({ f: null, year, fecha });
       const [toast, setToast] = useState('');
       const [refreshing, setRefreshing] = useState(false);
       const flash = msg => { setToast(msg); setTimeout(() => setToast(''), 3500); };
@@ -852,7 +1320,7 @@
           .finally(() => setRefreshing(false));
       };
 
-      const tabs = [['calendar', 'Calendario'], ['lista', 'Lista'], ['metrics', 'Métricas'], ['templates', 'Templates'], ['aprobar', 'Mis aprobaciones']];
+      const tabs = [['calendar', 'Calendario'], ['lista', 'Lista'], ['feriados', 'Feriados'], ['metrics', 'Métricas'], ['templates', 'Templates'], ['aprobar', 'Mis aprobaciones']];
 
       return (
         <div style={{ maxWidth: 1100, margin: '0 auto', padding: '20px 16px', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -860,7 +1328,7 @@
             <div><div style={{ fontSize: 15, fontWeight: 900, color: C.accent }}>Nubiral</div><div style={{ fontSize: 10, color: C.muted }}>Comunicaciones Internas</div></div>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {tabs.map(([k, label]) => (
-                <button key={k} onClick={() => setView(k)} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: view === k ? C.accent : C.card2, color: view === k ? '#000' : C.muted, fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>{label}</button>
+                <button key={k} onClick={() => cambiarVista(k)} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: view === k ? C.accent : C.card2, color: view === k ? '#000' : C.muted, fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>{label}</button>
               ))}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 6 }}>
@@ -874,14 +1342,20 @@
             Entraste como <b>{user.email || '(sin mail)'}</b> en <b>modo lectura</b>. Si tu mail está en la lista de admins y aún así ves esto, en Apps Script falta <b>redeployar una versión nueva</b>. Si el mail no es el correcto, tocá <b>Salir</b> y volvé a entrar con tu mail de admin.
           </div>}
 
-          {view === 'calendar' && <><Calendario items={items} historico={historico} isAdmin={user.isAdmin} onOpen={onOpen} onReplicar={onReplicar} flash={flash} /><RadarPanel items={items} isAdmin={user.isAdmin} onOpen={onOpen} onCargar={onReplicar} /></>}
+          {view === 'calendar' && <Calendario items={items} isAdmin={user.isAdmin} ferOv={feriadoOv} onOpen={onOpen} onReplicar={onReplicar} onEditFeriado={onEditFeriado} onNuevoFeriado={onNuevoFeriado} flash={flash}>
+            <RadarPanel items={items} isAdmin={user.isAdmin} onOpen={onOpen} onCargar={onReplicar} />
+          </Calendario>}
           {view === 'lista' && <ListaView items={items} isAdmin={user.isAdmin} onOpen={onOpen} />}
-          {view === 'metrics' && <Metricas items={items} historico={historico} />}
+          {view === 'feriados' && <FeriadosView ferOv={feriadoOv} isAdmin={user.isAdmin} sync={ferSync} onEditar={onEditFeriado} onNuevo={onNuevoFeriado} onRestaurarAnio={restaurarAnio} onRestaurarFeriado={restaurarFeriado} onSincronizar={sincronizarAhora} />}
+          {view === 'metrics' && <Metricas items={items} />}
           {view === 'templates' && <Biblioteca templates={templates} setTemplates={setTemplates} isAdmin={user.isAdmin} flash={flash} />}
           {view === 'aprobar' && <MisAprobaciones email={user.email} flash={flash} />}
 
-          {modal !== undefined && <ItemModal item={modal.item} prefillDate={modal.fecha} replicarDe={modal.replicarDe} isAdmin={user.isAdmin}
+          {modal !== undefined && <ItemModal item={modal.item} prefillDate={modal.fecha} replicarDe={modal.replicarDe} isAdmin={user.isAdmin} ferOv={feriadoOv}
             onClose={() => setModal(undefined)} onSaved={onSaved} onDeleted={onDeleted} flash={flash} />}
+
+          {ferModal !== undefined && <FeriadoModal key={(ferModal.f && ferModal.f.id) || 'nuevo'} f={ferModal.f} year={ferModal.year} fechaInicial={ferModal.fecha} flash={flash} onClose={() => setFerModal(undefined)}
+            onSave={data => guardarFeriado(ferModal.year, ferModal.f, data)} onDelete={() => borrarFeriado(ferModal.year, ferModal.f)} onReset={() => restaurarFeriado(ferModal.year, ferModal.f)} />}
 
           {toast && <div style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', zIndex: 2000, background: '#000', border: `1px solid ${C.border}`, color: C.text, padding: '10px 18px', borderRadius: 10, fontSize: 13, fontWeight: 600 }}>{toast}</div>}
         </div>
